@@ -1,0 +1,286 @@
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  ActivityIndicator, Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { useBills, useGenerateBill, useGenerateAllBills } from '../../../src/hooks/useBills';
+import { useCustomers } from '../../../src/hooks/useCustomers';
+import { today, prevMonthStart, nextMonthStart, formatMonthYear } from '../../../src/domain/dates';
+import { formatINR } from '../../../src/domain/money';
+import { useTranslation } from '../../../src/i18n';
+
+export default function OwnerBillingScreen() {
+  const { t } = useTranslation();
+  const [selectedMonth, setSelectedMonth] = useState(today());
+
+  const { data: bills = [], isLoading: billsLoading } = useBills();
+  const { data: customers = [] } = useCustomers();
+  const { mutate: generateBill, isPending: generatingSingle } = useGenerateBill();
+  const { mutate: generateAll, isPending: generatingAll } = useGenerateAllBills();
+
+  const monthBills = bills.filter(
+    (b) => b.periodStart.slice(0, 7) === selectedMonth.slice(0, 7),
+  );
+  const billMap = new Map(monthBills.map((b) => [b.customerId, b]));
+  const activeCustomers = customers.filter((c) => c.status === 'active');
+
+  function handleGenerateSingle(customerId: string) {
+    generateBill(
+      { customerId, monthDate: selectedMonth },
+      {
+        onSuccess: (savedBill) => {
+          Alert.alert('Bill Generated', `Bill for ${formatMonthYear(selectedMonth)} generated successfully!`, [
+            { text: 'View Bill', onPress: () => router.push(`/(owner)/billing/${savedBill.id}` as any) },
+            { text: 'OK' },
+          ]);
+        },
+      },
+    );
+  }
+
+  function handleGenerateAll() {
+    Alert.alert(
+      t('generate_all_bills'),
+      `Generate bills for all ${activeCustomers.length} active customers for ${formatMonthYear(selectedMonth)}?`,
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: 'Generate All',
+          onPress: () => {
+            generateAll(
+              { monthDate: selectedMonth },
+              {
+                onSuccess: (res) => {
+                  Alert.alert('Completed', `Generated ${res.length} bills for ${formatMonthYear(selectedMonth)}.`);
+                },
+              },
+            );
+          },
+        },
+      ],
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      {/* Top Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.title}>{t('billing_title')}</Text>
+          <Text style={styles.subtitle}>Monthly bills & PDF invoices</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.genAllBtn}
+          onPress={handleGenerateAll}
+          disabled={generatingAll}
+        >
+          {generatingAll ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.genAllBtnText}>⚡ {t('generate_all_bills')}</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Month Selector Bar */}
+      <View style={styles.monthSelector}>
+        <TouchableOpacity
+          style={styles.monthNavBtn}
+          onPress={() => setSelectedMonth(prevMonthStart(selectedMonth))}
+        >
+          <Text style={styles.monthNavText}>◀ Prev</Text>
+        </TouchableOpacity>
+        <Text style={styles.monthDisplay}>{formatMonthYear(selectedMonth)}</Text>
+        <TouchableOpacity
+          style={styles.monthNavBtn}
+          onPress={() => setSelectedMonth(nextMonthStart(selectedMonth))}
+        >
+          <Text style={styles.monthNavText}>Next ▶</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Summary KPI Row */}
+      <View style={styles.kpiRow}>
+        <View style={styles.kpiBox}>
+          <Text style={styles.kpiLabel}>Bills Generated</Text>
+          <Text style={styles.kpiValue}>
+            {monthBills.length} / {activeCustomers.length}
+          </Text>
+        </View>
+        <View style={styles.kpiBox}>
+          <Text style={styles.kpiLabel}>Total Billed</Text>
+          <Text style={[styles.kpiValue, { color: '#2563EB' }]}>
+            {formatINR(monthBills.reduce((s, b) => s + b.subtotalPaise, 0))}
+          </Text>
+        </View>
+        <View style={styles.kpiBox}>
+          <Text style={styles.kpiLabel}>Total Due</Text>
+          <Text style={[styles.kpiValue, { color: '#DC2626' }]}>
+            {formatINR(monthBills.reduce((s, b) => s + b.totalDuePaise, 0))}
+          </Text>
+        </View>
+      </View>
+
+      {/* Customer List with Bill Status */}
+      {billsLoading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#2563EB" />
+        </View>
+      ) : (
+        <FlatList
+          data={activeCustomers}
+          keyExtractor={(c) => c.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => {
+            const bill = billMap.get(item.id);
+
+            return (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.custName}>{item.name}</Text>
+                    <Text style={styles.custPhone}>📞 {item.phone}</Text>
+                  </View>
+                  {bill ? (
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        bill.status === 'paid' && { backgroundColor: '#D1FAE5' },
+                        bill.status === 'partially_paid' && { backgroundColor: '#FEF3C7' },
+                        bill.status === 'issued' && { backgroundColor: '#EFF6FF' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusText,
+                          bill.status === 'paid' && { color: '#065F46' },
+                          bill.status === 'partially_paid' && { color: '#92400E' },
+                          bill.status === 'issued' && { color: '#1E40AF' },
+                        ]}
+                      >
+                        {bill.status.toUpperCase()}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={[styles.statusBadge, { backgroundColor: '#F1F5F9' }]}>
+                      <Text style={[styles.statusText, { color: '#64748B' }]}>NOT GENERATED</Text>
+                    </View>
+                  )}
+                </View>
+
+                {bill ? (
+                  <View style={styles.billDetails}>
+                    <View style={styles.detailItem}>
+                      <Text style={styles.detailLabel}>Subtotal</Text>
+                      <Text style={styles.detailValue}>{formatINR(bill.subtotalPaise)}</Text>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <Text style={styles.detailLabel}>Prev Balance</Text>
+                      <Text style={styles.detailValue}>{formatINR(bill.openingBalancePaise)}</Text>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <Text style={styles.detailLabel}>Paid</Text>
+                      <Text style={[styles.detailValue, { color: '#059669' }]}>
+                        {formatINR(bill.paymentsDuringPeriodPaise)}
+                      </Text>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <Text style={styles.detailLabel}>Total Due</Text>
+                      <Text style={[styles.detailValue, { color: '#DC2626', fontWeight: '800' }]}>
+                        {formatINR(bill.totalDuePaise)}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={styles.cardActions}>
+                  {bill ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.viewBtn]}
+                        onPress={() => router.push(`/(owner)/billing/${bill.id}` as any)}
+                      >
+                        <Text style={styles.viewBtnText}>📄 View & Share PDF</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.regenBtn]}
+                        onPress={() => handleGenerateSingle(item.id)}
+                        disabled={generatingSingle}
+                      >
+                        <Text style={styles.regenBtnText}>🔄 Update</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, styles.generateBtn]}
+                      onPress={() => handleGenerateSingle(item.id)}
+                      disabled={generatingSingle}
+                    >
+                      <Text style={styles.generateBtnText}>⚡ {t('generate_bill')}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10,
+    backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
+  },
+  title: { fontSize: 22, fontWeight: '800', color: '#0F172A' },
+  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  genAllBtn: { backgroundColor: '#2563EB', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  genAllBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  monthSelector: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
+  },
+  monthNavBtn: { padding: 6 },
+  monthNavText: { color: '#2563EB', fontWeight: '700', fontSize: 14 },
+  monthDisplay: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  kpiRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  kpiBox: {
+    flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10,
+    borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center',
+  },
+  kpiLabel: { fontSize: 11, color: '#64748B', fontWeight: '600' },
+  kpiValue: { fontSize: 15, fontWeight: '800', color: '#0F172A', marginTop: 2 },
+  list: { padding: 16, gap: 12 },
+  card: {
+    backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
+    borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  custName: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+  custPhone: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  statusText: { fontSize: 10, fontWeight: '800' },
+  billDetails: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F1F5F9',
+  },
+  detailItem: { alignItems: 'center' },
+  detailLabel: { fontSize: 11, color: '#64748B' },
+  detailValue: { fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 2 },
+  cardActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  generateBtn: { backgroundColor: '#2563EB' },
+  generateBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  viewBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
+  viewBtnText: { color: '#1E40AF', fontWeight: '700', fontSize: 13 },
+  regenBtn: { backgroundColor: '#F1F5F9', maxWidth: 80 },
+  regenBtnText: { color: '#475569', fontWeight: '600', fontSize: 13 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+});

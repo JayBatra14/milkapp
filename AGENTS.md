@@ -1,41 +1,33 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# Dairy Ledger (AGENTS.md)
 
-## Expo has changed — do not trust your training data
+This is an Expo/React Native mobile application built for dairy shop owners and delivery agents.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Project Guidelines & Strict Rules
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+1. **Expo Go Compatibility**:
+   - The application **MUST** run in Expo Go without native build steps (`npx expo run:android` or Xcode/Android Studio).
+   - Only use libraries compatible with Expo Go: `@react-native-async-storage/async-storage`, `expo-print`, `expo-sharing`, `expo-file-system`, `expo-linking`, `react-native-calendars`, `eventemitter3`.
+   - Never create or edit `ios/` or `android/` directories.
 
-## Commands
+2. **Clean Layered Architecture**:
+   - `src/domain/`: Pure TypeScript business logic and entities. **No React imports, no storage, no third-party network libraries**. All monetary calculations are in integer paise (`Paise = number`). Dates are handled in `Asia/Kolkata` as date-only `YYYY-MM-DD` strings.
+   - `src/data/repositories/`: Pure TypeScript interfaces defining repository contracts.
+   - `src/data/mock/`: Mock implementation with AsyncStorage persistence, 300ms artificial network latency, and an EventEmitter for real-time reactivity.
+   - `src/data/index.ts`: The single source of repository exports. Replacing mock data with Supabase requires editing **only** this file.
+   - `src/hooks/`: TanStack Query hooks. Screens **must only** consume data via these hooks, never importing from `src/data/mock` directly.
+   - `src/store/`: Zustand stores for client-only session and UI state (role, language, unread badge).
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+3. **Core Business Rules**:
+   - Orders snapshot product unit prices at creation time so future price changes do not modify historical order totals.
+   - Stopped customers receive no generated orders.
+   - Active customer holidays suppress order generation for those dates.
+   - Approved agent leaves automatically route orders to the designated substitute agent.
+   - Generating a bill twice updates the existing bill rather than duplicating it.
+   - Delivered orders carry forward unpaid balances from previous periods and credit payments received.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
-
-Run lint and typecheck before declaring any task done.
-
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+4. **Commands**:
+   ```bash
+   npx expo start              # Start the development server
+   npx jest __tests__/domain   # Run pure domain unit tests
+   npx tsc --noEmit            # TypeScript type checking
+   ```
