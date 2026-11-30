@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useRootNavigationState, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { useAuthStore } from '../src/store/authStore';
 import { useCurrentSession } from '../src/hooks/useAuth';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useSettings } from '../src/hooks/useSettings';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,21 +21,25 @@ function AppNavigator() {
   const user = useAuthStore((s) => s.user);
   const isLoading = useAuthStore((s) => s.isLoading);
   const { isLoading: sessionLoading } = useCurrentSession();
+  const [firstSegment] = useSegments();
+  const navigationKey = useRootNavigationState()?.key;
+  useSettings();
 
   useEffect(() => {
-    if (sessionLoading) return;
-    if (!user) {
+    if (!navigationKey || sessionLoading || isLoading) return;
+
+    if (!user && firstSegment !== 'login') {
       router.replace('/login');
-    } else if (user.role === 'owner') {
+    } else if (user?.role === 'owner' && firstSegment !== '(owner)') {
       router.replace('/(owner)/dashboard');
-    } else {
+    } else if (user?.role === 'agent' && firstSegment !== '(agent)') {
       router.replace('/(agent)/today');
     }
-  }, [user, sessionLoading]);
+  }, [navigationKey, user, sessionLoading, isLoading, firstSegment]);
 
-  if (isLoading || sessionLoading) {
+  if (sessionLoading || isLoading) {
     return (
-      <View style={styles.center}>
+      <View style={styles.loading}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
     );
@@ -51,7 +56,7 @@ function AppNavigator() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
         <AppNavigator />
@@ -61,10 +66,5 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-  },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
 });

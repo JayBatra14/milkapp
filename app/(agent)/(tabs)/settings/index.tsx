@@ -3,15 +3,15 @@ import {
   View, Text, StyleSheet, TouchableOpacity, Alert, TextInput, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { useLogout } from '../../../src/hooks/useAuth';
-import { resetStore, fastForwardToDate } from '../../../src/data/mock/store';
-import { addDays, today } from '../../../src/domain/dates';
-import { useTranslation } from '../../../src/i18n';
+import { useLogout } from '../../../../src/hooks/useAuth';
+import { useDemoTools } from '../../../../src/hooks/useDemoTools';
+import { addDays, today } from '../../../../src/domain/dates';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function AgentSettingsScreen() {
   const { t } = useTranslation();
   const { mutate: logout } = useLogout();
+  const { resetDemo, generateOrders } = useDemoTools();
   const [targetDate, setTargetDate] = useState(addDays(today(), 1));
 
   async function handleReset() {
@@ -21,10 +21,12 @@ export default function AgentSettingsScreen() {
         text: t('reset_data'),
         style: 'destructive',
         onPress: async () => {
-          await resetStore();
-          logout(undefined, {
-            onSuccess: () => router.replace('/login'),
-          });
+          try {
+            await resetDemo.mutateAsync();
+            logout();
+          } catch (error) {
+            Alert.alert('Unable to reset demo data', error instanceof Error ? error.message : 'Please try again.');
+          }
         },
       },
     ]);
@@ -32,7 +34,7 @@ export default function AgentSettingsScreen() {
 
   async function handleFastForward() {
     try {
-      const count = await fastForwardToDate(targetDate);
+      const count = await generateOrders.mutateAsync(targetDate.trim());
       Alert.alert('Fast-Forward Complete', `Generated/loaded ${count} orders for ${targetDate}`);
     } catch (e: any) {
       Alert.alert('Error', e.message);
@@ -40,7 +42,7 @@ export default function AgentSettingsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('settings_title')}</Text>
       </View>
@@ -51,7 +53,7 @@ export default function AgentSettingsScreen() {
 
           <TouchableOpacity
             style={styles.btn}
-            onPress={() => logout(undefined, { onSuccess: () => router.replace('/login') })}
+            onPress={() => logout()}
           >
             <Text style={styles.btnText}>🔄 {t('switch_role')}</Text>
           </TouchableOpacity>

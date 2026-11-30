@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { orderRepo, customerRepo, paymentRepo, billRepo, leaveRepo, holidayRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { orderRepo, customerRepo, paymentRepo, billRepo, subscribeToChanges } from '../data/index';
 import { customerBalance } from '../domain/billing';
 import { DateString, DashboardStats } from '../domain/types';
 import { useEffect } from 'react';
@@ -10,27 +9,14 @@ export function useDashboard(date: DateString) {
 
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['dashboard', date] });
-    emitter.on('orders:changed', handler);
-    emitter.on('leaves:changed', handler);
-    emitter.on('holidays:changed', handler);
-    emitter.on('payments:changed', handler);
-    emitter.on('customers:changed', handler);
-    return () => {
-      emitter.off('orders:changed', handler);
-      emitter.off('leaves:changed', handler);
-      emitter.off('holidays:changed', handler);
-      emitter.off('payments:changed', handler);
-      emitter.off('customers:changed', handler);
-    };
+    return subscribeToChanges(['orders:changed', 'leaves:changed', 'holidays:changed', 'payments:changed', 'customers:changed', 'bills:changed'], handler);
   }, [date, qc]);
 
   return useQuery<DashboardStats>({
     queryKey: ['dashboard', date],
     queryFn: async () => {
-      const [orders, leaves, holidaysList, customers, allBills, allPayments] = await Promise.all([
+      const [orders, customers, allBills, allPayments] = await Promise.all([
         orderRepo.getByDate(date),
-        leaveRepo.getActiveOnDate(date),
-        holidayRepo.getActiveOnDate(date),
         customerRepo.getAll(),
         billRepo.getAll(),
         paymentRepo.getAll(),
@@ -40,7 +26,8 @@ export function useDashboard(date: DateString) {
       const deliveredOrders = orders.filter((o) => o.status === 'delivered').length;
       const pendingOrders = orders.filter((o) => o.status === 'pending').length;
       const notDeliveredOrders = orders.filter((o) => o.status === 'not_delivered').length;
-      const cashCollectedPaise = orders.reduce((s, o) => s + (o.cashCollectedPaise ?? 0), 0);
+      const cashCollectedPaise = orders.reduce((sum, order) =>
+        sum + (order.status === 'delivered' ? order.cashCollectedPaise ?? 0 : 0), 0);
 
       // Quantities per product for non-refused orders
       const productTotals: Record<string, number> = {};

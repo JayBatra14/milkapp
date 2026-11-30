@@ -10,7 +10,7 @@ import { useCustomer } from '../../../src/hooks/useCustomers';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useSettings } from '../../../src/hooks/useSettings';
 import { formatDate, today } from '../../../src/domain/dates';
-import { formatINR } from '../../../src/domain/money';
+import { formatINR, toPaise } from '../../../src/domain/money';
 import { NotDeliveredReason, OrderItem } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
 
@@ -18,7 +18,7 @@ export default function AgentOrderDetailScreen() {
   const { t, language } = useTranslation();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
 
-  const { data: order, isLoading } = useOrderById(orderId ?? '');
+  const { data: order, isLoading, isError, refetch } = useOrderById(orderId ?? '');
   const { data: customer } = useCustomer(order?.customerId ?? '');
   const { data: products = [] } = useProducts();
   const { data: settings } = useSettings();
@@ -33,9 +33,7 @@ export default function AgentOrderDetailScreen() {
   useEffect(() => {
     if (order) {
       setItems(JSON.parse(JSON.stringify(order.items)));
-      if (order.cashCollectedPaise) {
-        setCashCollected((order.cashCollectedPaise / 100).toString());
-      }
+      setCashCollected(order.cashCollectedPaise ? (order.cashCollectedPaise / 100).toString() : '');
     }
   }, [order]);
 
@@ -57,7 +55,12 @@ export default function AgentOrderDetailScreen() {
 
   function handleMarkDelivered() {
     if (!order) return;
-    const cashPaise = cashCollected ? Math.round(parseFloat(cashCollected) * 100) : 0;
+    const enteredCash = cashCollected.trim();
+    const cashPaise = toPaise(Number(enteredCash));
+    if ((enteredCash && !/^\d+(\.\d{1,2})?$/.test(enteredCash)) || !Number.isSafeInteger(cashPaise)) {
+      Alert.alert('Invalid amount', 'Enter a cash amount with up to two decimal places.');
+      return;
+    }
 
     updateOrder(
       {
@@ -72,6 +75,7 @@ export default function AgentOrderDetailScreen() {
         },
       },
       {
+        onError: (error) => Alert.alert('Unable to save delivery', error.message),
         onSuccess: () => {
           Alert.alert('Success', 'Order marked as delivered!', [
             { text: 'OK', onPress: () => router.back() },
@@ -95,6 +99,7 @@ export default function AgentOrderDetailScreen() {
         },
       },
       {
+        onError: (error) => Alert.alert('Unable to save delivery', error.message),
         onSuccess: () => {
           Alert.alert('Updated', 'Order marked as not delivered.', [
             { text: 'OK', onPress: () => router.back() },
@@ -122,6 +127,7 @@ export default function AgentOrderDetailScreen() {
               },
             },
             {
+              onError: (error) => Alert.alert('Unable to undo delivery', error.message),
               onSuccess: () => {
                 Alert.alert('Reset', 'Order is now pending.');
               },
@@ -132,11 +138,21 @@ export default function AgentOrderDetailScreen() {
     ]);
   }
 
-  if (isLoading || !order) {
+  if (isLoading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
+    );
+  }
+
+  if (!order) {
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text>{isError ? 'Could not load delivery.' : 'Delivery not found.'}</Text>
+        {isError && <Text onPress={() => refetch()}>{t('retry')}</Text>}
+        <Text onPress={() => router.back()}>{t('back')}</Text>
+      </SafeAreaView>
     );
   }
 

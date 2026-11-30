@@ -5,14 +5,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useAuthStore } from '../../../src/store/authStore';
-import { useOrdersByAgent } from '../../../src/hooks/useOrders';
-import { useCustomers } from '../../../src/hooks/useCustomers';
-import { useProducts } from '../../../src/hooks/useProducts';
-import { today, formatDate } from '../../../src/domain/dates';
-import { openDialer, openMapAddress } from '../../../src/utils/whatsapp';
-import { Order, Shift } from '../../../src/domain/types';
-import { useTranslation } from '../../../src/i18n';
+import { useAuthStore } from '../../../../src/store/authStore';
+import { useOrdersByAgent } from '../../../../src/hooks/useOrders';
+import { useCustomers } from '../../../../src/hooks/useCustomers';
+import { useProducts } from '../../../../src/hooks/useProducts';
+import { today, formatDate } from '../../../../src/domain/dates';
+import { openDialer, openMapAddress } from '../../../../src/utils/whatsapp';
+import { Order, Shift } from '../../../../src/domain/types';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function AgentTodayScreen() {
   const { t, language } = useTranslation();
@@ -60,39 +60,40 @@ export default function AgentTodayScreen() {
       .join(', ');
 
     return (
-      <TouchableOpacity
-        style={[styles.card, item.status === 'delivered' && styles.cardDelivered]}
-        activeOpacity={0.8}
-        onPress={() => router.push(`/(agent)/today/${item.id}` as any)}
-      >
-        <View style={styles.cardHeader}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.customerName}>{cust?.name ?? 'Customer'}</Text>
-            <Text style={styles.address}>
-              📍 {cust?.address} {cust?.landmark ? `(${cust.landmark})` : ''}
-            </Text>
+      <View style={[styles.card, item.status === 'delivered' && styles.cardDelivered]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={0.8}
+          onPress={() => router.push({ pathname: '/(agent)/today/[orderId]', params: { orderId: item.id } })}
+        >
+          <View style={styles.cardHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.customerName}>{cust?.name ?? 'Customer'}</Text>
+              <Text style={styles.address}>
+                📍 {cust?.address} {cust?.landmark ? `(${cust.landmark})` : ''}
+              </Text>
+            </View>
+            <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+              <Text style={[styles.badgeText, { color: badge.color }]}>{badge.text}</Text>
+            </View>
           </View>
-          <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.badgeText, { color: badge.color }]}>{badge.text}</Text>
-          </View>
-        </View>
 
-        <View style={styles.itemsBox}>
-          <Text style={styles.itemsText} numberOfLines={2}>
-            📦 {itemsSummary}
-          </Text>
-          {item.cashCollectedPaise ? (
-            <Text style={styles.cashCollectedText}>
-              💵 Cash collected: Rs {(item.cashCollectedPaise / 100).toFixed(0)}
+          <View style={styles.itemsBox}>
+            <Text style={styles.itemsText} numberOfLines={2}>
+              📦 {itemsSummary}
             </Text>
-          ) : null}
-        </View>
+            {item.cashCollectedPaise ? (
+              <Text style={styles.cashCollectedText}>
+                💵 Cash collected: Rs {(item.cashCollectedPaise / 100).toFixed(0)}
+              </Text>
+            ) : null}
+          </View>
+        </TouchableOpacity>
 
         <View style={styles.cardActions}>
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={(e) => {
-              e.stopPropagation();
+            onPress={() => {
               if (cust?.phone) openDialer(cust.phone);
             }}
           >
@@ -101,20 +102,19 @@ export default function AgentTodayScreen() {
 
           <TouchableOpacity
             style={[styles.actionBtn, styles.mapBtn]}
-            onPress={(e) => {
-              e.stopPropagation();
+            onPress={() => {
               if (cust?.address) openMapAddress(cust.address, cust.landmark);
             }}
           >
             <Text style={styles.actionBtnText}>🗺️ {t('open_maps')}</Text>
           </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Top Header */}
       <View style={styles.header}>
         <View>

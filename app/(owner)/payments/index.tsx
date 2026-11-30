@@ -111,9 +111,11 @@ export default function OwnerPaymentsScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
                     <Text style={styles.amountText}>{formatINR(item.amountPaise)}</Text>
-                    <TouchableOpacity onPress={() => handleDeletePayment(item)}>
-                      <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '600' }}>Delete</Text>
-                    </TouchableOpacity>
+                    {!item.sourceOrderId && (
+                      <TouchableOpacity onPress={() => handleDeletePayment(item)}>
+                        <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '600' }}>Delete</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               </View>

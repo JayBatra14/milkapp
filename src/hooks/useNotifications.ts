@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { notificationRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { notificationRepo, subscribeToChanges } from '../data/index';
 import { useUIStore } from '../store/uiStore';
 import { useEffect } from 'react';
 
@@ -10,8 +9,7 @@ export function useNotifications() {
 
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['notifications'] });
-    emitter.on('notifications:changed', handler);
-    return () => { emitter.off('notifications:changed', handler); };
+    return subscribeToChanges('notifications:changed', handler);
   }, [qc]);
 
   const query = useQuery({

@@ -3,7 +3,7 @@ import { Bill, Customer, ShopSettings } from '../domain/types';
 import { formatINR } from '../domain/money';
 import { formatDate } from '../domain/dates';
 
-export function shareBillViaWhatsApp({
+export async function shareBillViaWhatsApp({
   bill,
   customer,
   settings,
@@ -11,7 +11,7 @@ export function shareBillViaWhatsApp({
   bill: Bill;
   customer: Customer;
   settings: ShopSettings;
-}): void {
+}): Promise<void> {
   const message = `*${settings.shopName}* - Milk Bill
 Customer: *${customer.name}*
 Period: ${formatDate(bill.periodStart)} to ${formatDate(bill.periodEnd)}
@@ -28,13 +28,11 @@ Thank you for your patronage!`;
   const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
   const url = `whatsapp://send?phone=${phoneParam}&text=${encodeURIComponent(message)}`;
 
-  Linking.canOpenURL(url).then((supported) => {
-    if (supported) {
-      Linking.openURL(url);
-    } else {
-      Linking.openURL(`https://wa.me/${phoneParam}?text=${encodeURIComponent(message)}`);
-    }
-  });
+  try {
+    await Linking.openURL(url);
+  } catch {
+    await Linking.openURL(`https://wa.me/${phoneParam}?text=${encodeURIComponent(message)}`);
+  }
 }
 
 export function openDialer(phone: string): void {

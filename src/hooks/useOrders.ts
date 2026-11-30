@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { orderRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { orderRepo, subscribeToChanges } from '../data/index';
 import { Order, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useOrdersByDate(date: DateString) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['orders', 'date', date] });
-    emitter.on('orders:changed', handler);
-    return () => { emitter.off('orders:changed', handler); };
+    return subscribeToChanges('orders:changed', handler);
   }, [date, qc]);
 
   return useQuery({
@@ -22,8 +20,7 @@ export function useOrdersByAgent(agentId: string, date: DateString) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['orders', 'agent', agentId, date] });
-    emitter.on('orders:changed', handler);
-    return () => { emitter.off('orders:changed', handler); };
+    return subscribeToChanges('orders:changed', handler);
   }, [agentId, date, qc]);
 
   return useQuery({
@@ -33,7 +30,25 @@ export function useOrdersByAgent(agentId: string, date: DateString) {
   });
 }
 
+export function useOrdersByAgentInRange(agentId: string, start: DateString, end: DateString) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    return subscribeToChanges('orders:changed', () => qc.invalidateQueries({ queryKey: ['orders', 'agent-range', agentId, start, end] }));
+  }, [qc, agentId, start, end]);
+
+  return useQuery({
+    queryKey: ['orders', 'agent-range', agentId, start, end],
+    queryFn: () => orderRepo.getByAgentInRange(agentId, start, end),
+    enabled: !!agentId,
+  });
+}
+
 export function useOrdersByCustomer(customerId: string, start: DateString, end: DateString) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    return subscribeToChanges('orders:changed', () => qc.invalidateQueries({ queryKey: ['orders', 'customer', customerId, start, end] }));
+  }, [qc, customerId, start, end]);
+
   return useQuery({
     queryKey: ['orders', 'customer', customerId, start, end],
     queryFn: () => orderRepo.getByCustomer(customerId, start, end),

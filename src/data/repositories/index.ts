@@ -79,6 +79,7 @@ export interface LeaveRepo {
 export interface OrderRepo {
   getByDate(date: DateString): Promise<Order[]>;
   getByAgent(agentId: string, date: DateString): Promise<Order[]>;
+  getByAgentInRange(agentId: string, start: DateString, end: DateString): Promise<Order[]>;
   getByCustomer(customerId: string, start: DateString, end: DateString): Promise<Order[]>;
   getById(id: string): Promise<Order | null>;
   create(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>): Promise<Order>;
@@ -95,6 +96,7 @@ export interface BillRepo {
   getByPeriod(customerId: string, periodStart: DateString, periodEnd: DateString): Promise<Bill | null>;
   create(data: Omit<Bill, 'id' | 'createdAt' | 'updatedAt'>): Promise<Bill>;
   update(id: string, patch: Partial<Bill>): Promise<Bill>;
+  issueForMonth(customerId: string, monthDate: DateString): Promise<Bill>;
   upsertForPeriod(data: Omit<Bill, 'id' | 'createdAt' | 'updatedAt'>): Promise<Bill>;
   delete(id: string): Promise<void>;
 }
@@ -124,4 +126,21 @@ export interface NotificationRepo {
 export interface SettingsRepo {
   get(): Promise<ShopSettings>;
   update(patch: Partial<ShopSettings>): Promise<ShopSettings>;
+}
+
+export type StoreEvent =
+  | 'orders:changed'
+  | 'customers:changed'
+  | 'agents:changed'
+  | 'leaves:changed'
+  | 'holidays:changed'
+  | 'bills:changed'
+  | 'payments:changed'
+  | 'notifications:changed'
+  | 'settings:changed'
+  | 'products:changed';
+
+export interface DemoRepo {
+  reset(): Promise<void>;
+  generateOrders(date: DateString): Promise<number>;
 }

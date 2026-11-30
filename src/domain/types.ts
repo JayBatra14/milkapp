@@ -180,6 +180,7 @@ export interface Payment {
   mode: PaymentMode;
   date: DateString;
   note?: string;
+  sourceOrderId?: string; // Cash collected on a delivery
   /** A single payment can be split across multiple bills */
   allocations: PaymentAllocation[];
   createdAt: string;

@@ -128,6 +128,12 @@ export async function generateAndShareBillPdf({
 
   const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+    await Sharing.shareAsync(uri, {
+      UTI: 'com.adobe.pdf',
+      mimeType: 'application/pdf',
+      dialogTitle: 'Share bill PDF',
+    });
+  } else {
+    await Print.printAsync({ uri });
   }
 }

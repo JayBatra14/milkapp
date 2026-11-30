@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { settingsRepo, subscribeToChanges } from '../data/index';
 import { ShopSettings } from '../domain/types';
 import { useUIStore } from '../store/uiStore';
 import { useEffect } from 'react';
@@ -11,8 +10,7 @@ export function useSettings() {
 
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['settings'] });
-    emitter.on('settings:changed', handler);
-    return () => { emitter.off('settings:changed', handler); };
+    return subscribeToChanges('settings:changed', handler);
   }, [qc]);
 
   const query = useQuery({

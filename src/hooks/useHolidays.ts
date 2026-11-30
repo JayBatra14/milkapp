@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { holidayRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { holidayRepo, subscribeToChanges } from '../data/index';
 import { CustomerHoliday, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useHolidaysByCustomer(customerId: string) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['holidays', customerId] });
-    emitter.on('holidays:changed', handler);
-    return () => { emitter.off('holidays:changed', handler); };
+    return subscribeToChanges('holidays:changed', handler);
   }, [customerId, qc]);
 
   return useQuery({
@@ -23,8 +21,7 @@ export function useHolidaysOnDate(date: DateString) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['holidays', 'date', date] });
-    emitter.on('holidays:changed', handler);
-    return () => { emitter.off('holidays:changed', handler); };
+    return subscribeToChanges('holidays:changed', handler);
   }, [date, qc]);
 
   return useQuery({

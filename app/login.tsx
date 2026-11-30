@@ -4,7 +4,6 @@ import {
   Modal, ActivityIndicator, Platform, StatusBar as RNStatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { useUsers, useLogin } from '../src/hooks/useAuth';
 import { User } from '../src/domain/types';
 import { useTranslation } from '../src/i18n';
@@ -28,18 +27,13 @@ export default function LoginScreen() {
   const [agentModalVisible, setAgentModalVisible] = useState(false);
 
   function handleOwnerLogin() {
-    login('user-owner', {
-      onSuccess: () => {
-        router.replace('/(owner)/dashboard');
-      },
-    });
+    login('user-owner');
   }
 
   function handleAgentLogin(user: User) {
     login(user.id, {
       onSuccess: () => {
         setAgentModalVisible(false);
-        router.replace('/(agent)/today');
       },
     });
   }

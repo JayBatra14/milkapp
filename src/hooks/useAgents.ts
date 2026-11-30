@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { agentRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { agentRepo, subscribeToChanges } from '../data/index';
 import { Agent } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useAgents() {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['agents'] });
-    emitter.on('agents:changed', handler);
-    return () => { emitter.off('agents:changed', handler); };
+    return subscribeToChanges('agents:changed', handler);
   }, [qc]);
 
   return useQuery({

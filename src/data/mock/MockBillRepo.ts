@@ -1,6 +1,8 @@
 import { getState, setState, delay, genId } from './store';
 import { Bill, DateString } from '../../domain/types';
 import { BillRepo } from '../repositories/index';
+import { endOfMonth, startOfMonth } from '../../domain/dates';
+import { billForPeriod, refreshBills } from './billingState';
 
 export class MockBillRepo implements BillRepo {
   async getAll(): Promise<Bill[]> {
@@ -55,12 +57,52 @@ export class MockBillRepo implements BillRepo {
     return JSON.parse(JSON.stringify(updated));
   }
 
+  async issueForMonth(customerId: string, monthDate: DateString): Promise<Bill> {
+    await delay();
+    const now = new Date().toISOString();
+    const start = startOfMonth(monthDate);
+    const end = endOfMonth(monthDate);
+    let issued!: Bill;
+    await setState((state) => {
+      const customer = state.customers.find((entry) => entry.id === customerId);
+      if (!customer) throw new Error('Customer not found');
+      const draft = billForPeriod(state, customer, start, end);
+      const existing = state.bills.find(
+        (bill) => bill.customerId === customerId && bill.periodStart === start && bill.periodEnd === end,
+      );
+      issued = {
+        ...draft,
+        id: existing?.id ?? genId('bill'),
+        createdAt: existing?.createdAt ?? now,
+        issuedAt: existing?.issuedAt ?? now,
+        updatedAt: now,
+        status: draft.status === 'draft' ? 'issued' : draft.status,
+      };
+      return refreshBills({
+        ...state,
+        bills: [...state.bills.filter((bill) => bill !== existing), issued],
+      }, customerId, start, now);
+    }, 'bills:changed');
+    return JSON.parse(JSON.stringify(issued));
+  }
+
   async upsertForPeriod(data: Omit<Bill, 'id' | 'createdAt' | 'updatedAt'>): Promise<Bill> {
-    const existing = await this.getByPeriod(data.customerId, data.periodStart, data.periodEnd);
-    if (existing) {
-      return this.update(existing.id, data);
-    }
-    return this.create(data);
+    await delay();
+    const now = new Date().toISOString();
+    let saved!: Bill;
+    await setState((state) => {
+      const existing = state.bills.find((bill) =>
+        bill.customerId === data.customerId &&
+        bill.periodStart === data.periodStart && bill.periodEnd === data.periodEnd);
+      saved = {
+        ...data,
+        id: existing?.id ?? genId('bill'),
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      return { ...state, bills: [...state.bills.filter((bill) => bill !== existing), saved] };
+    }, 'bills:changed');
+    return JSON.parse(JSON.stringify(saved));
   }
 
   async delete(id: string): Promise<void> {

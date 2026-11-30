@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TextInput,
-  TouchableOpacity, Alert, ActivityIndicator,
+  TouchableOpacity, Alert, ActivityIndicator, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuthStore } from '../../../src/store/authStore';
-import { useLeavesByAgent, useRequestLeave } from '../../../src/hooks/useLeaves';
-import { useAgents } from '../../../src/hooks/useAgents';
-import { formatDate, addDays, today } from '../../../src/domain/dates';
-import { useTranslation } from '../../../src/i18n';
+import { Calendar } from 'react-native-calendars';
+import { useAuthStore } from '../../../../src/store/authStore';
+import { useLeavesByAgent, useRequestLeave } from '../../../../src/hooks/useLeaves';
+import { useAgents } from '../../../../src/hooks/useAgents';
+import { formatDate, addDays, today } from '../../../../src/domain/dates';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function AgentLeaveScreen() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export default function AgentLeaveScreen() {
   const [startDate, setStartDate] = useState(addDays(today(), 2));
   const [endDate, setEndDate] = useState(addDays(today(), 3));
   const [reason, setReason] = useState('');
+  const [calendarTarget, setCalendarTarget] = useState<'start' | 'end' | null>(null);
 
   const agentMap = new Map(agents.map((a) => [a.id, a]));
 
@@ -39,6 +41,7 @@ export default function AgentLeaveScreen() {
         status: 'pending',
       },
       {
+        onError: (error) => Alert.alert('Unable to submit leave', error.message),
         onSuccess: () => {
           Alert.alert('Submitted', 'Your leave request has been submitted for owner approval.');
           setReason('');
@@ -58,8 +61,10 @@ export default function AgentLeaveScreen() {
     }
   }
 
+  const activeDateValue = calendarTarget === 'start' ? startDate : endDate;
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('leave_title')}</Text>
       </View>
@@ -71,21 +76,40 @@ export default function AgentLeaveScreen() {
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>📝 {t('request_leave')}</Text>
 
-            <Text style={styles.fieldLabel}>{t('from_date')}</Text>
-            <TextInput
-              style={styles.input}
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder="YYYY-MM-DD"
-            />
+            {/* Date Pickers Row */}
+            <View style={styles.datePickerRow}>
+              <View style={styles.dateCol}>
+                <Text style={styles.fieldLabel}>{t('from_date')}</Text>
+                <TouchableOpacity
+                  style={styles.dateSelectBtn}
+                  onPress={() => setCalendarTarget('start')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.dateSelectText}>
+                    📅 {startDate}
+                  </Text>
+                  <Text style={styles.dateSelectSub}>
+                    {formatDate(startDate)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
-            <Text style={styles.fieldLabel}>{t('to_date')}</Text>
-            <TextInput
-              style={styles.input}
-              value={endDate}
-              onChangeText={setEndDate}
-              placeholder="YYYY-MM-DD"
-            />
+              <View style={styles.dateCol}>
+                <Text style={styles.fieldLabel}>{t('to_date')}</Text>
+                <TouchableOpacity
+                  style={styles.dateSelectBtn}
+                  onPress={() => setCalendarTarget('end')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.dateSelectText}>
+                    📅 {endDate}
+                  </Text>
+                  <Text style={styles.dateSelectSub}>
+                    {formatDate(endDate)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
 
             <Text style={styles.fieldLabel}>{t('reason')}</Text>
             <TextInput
@@ -143,6 +167,61 @@ export default function AgentLeaveScreen() {
           <Text style={styles.emptyText}>No leave requests recorded.</Text>
         }
       />
+
+      {/* Calendar Picker Modal */}
+      <Modal
+        visible={calendarTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCalendarTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {calendarTarget === 'start' ? `Select ${t('from_date')}` : `Select ${t('to_date')}`}
+              </Text>
+              <TouchableOpacity onPress={() => setCalendarTarget(null)}>
+                <Text style={styles.modalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Calendar
+              current={activeDateValue}
+              minDate={calendarTarget === 'end' ? startDate : today()}
+              onDayPress={(day) => {
+                if (calendarTarget === 'start') {
+                  setStartDate(day.dateString);
+                  if (endDate < day.dateString) {
+                    setEndDate(day.dateString);
+                  }
+                } else {
+                  setEndDate(day.dateString);
+                }
+                setCalendarTarget(null);
+              }}
+              markedDates={{
+                [activeDateValue]: {
+                  selected: true,
+                  selectedColor: '#2563EB',
+                },
+              }}
+              theme={{
+                todayTextColor: '#2563EB',
+                arrowColor: '#2563EB',
+                selectedDayBackgroundColor: '#2563EB',
+              }}
+            />
+
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              onPress={() => setCalendarTarget(null)}
+            >
+              <Text style={styles.modalCancelText}>{t('cancel')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -158,6 +237,14 @@ const styles = StyleSheet.create({
   },
   formTitle: { fontSize: 17, fontWeight: '700', color: '#0F172A', marginBottom: 12 },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: '#475569', marginTop: 10, marginBottom: 4 },
+  datePickerRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  dateCol: { flex: 1 },
+  dateSelectBtn: {
+    borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
+    padding: 10, backgroundColor: '#F8FAFC',
+  },
+  dateSelectText: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  dateSelectSub: { fontSize: 11, color: '#64748B', marginTop: 2 },
   input: {
     borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
     padding: 10, fontSize: 14, backgroundColor: '#F8FAFC', color: '#0F172A',
@@ -179,4 +266,21 @@ const styles = StyleSheet.create({
   leaveReason: { fontSize: 14, color: '#475569', marginTop: 6 },
   substituteText: { fontSize: 13, color: '#2563EB', marginTop: 6 },
   emptyText: { textAlign: 'center', color: '#94A3B8', marginTop: 16 },
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center', padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, width: '100%', maxWidth: 360,
+  },
+  modalHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+  modalCloseText: { fontSize: 18, color: '#64748B', padding: 4 },
+  modalCancelBtn: {
+    marginTop: 12, paddingVertical: 10, alignItems: 'center',
+    borderTopWidth: 1, borderTopColor: '#E2E8F0',
+  },
+  modalCancelText: { fontSize: 14, color: '#64748B', fontWeight: '600' },
 });

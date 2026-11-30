@@ -19,10 +19,10 @@ export default function BillDetailScreen() {
   const { t, language } = useTranslation();
   const { billId } = useLocalSearchParams<{ billId: string }>();
 
-  const { data: bill, isLoading: billLoading } = useBill(billId ?? '');
-  const { data: customer } = useCustomer(bill?.customerId ?? '');
-  const { data: settings } = useSettings();
-  const { data: products = [] } = useProducts();
+  const { data: bill, isLoading: billLoading, isError: billError, refetch: refetchBill } = useBill(billId ?? '');
+  const { data: customer, isLoading: customerLoading, isError: customerError, refetch: refetchCustomer } = useCustomer(bill?.customerId ?? '');
+  const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: refetchSettings } = useSettings();
+  const { data: products = [], isLoading: productsLoading } = useProducts();
 
   const [sharingPdf, setSharingPdf] = useState(false);
 
@@ -42,23 +42,45 @@ export default function BillDetailScreen() {
         settings,
         productNames,
       });
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (error) {
+      Alert.alert('Unable to share PDF', error instanceof Error ? error.message : 'Please try again.');
     } finally {
       setSharingPdf(false);
     }
   }
 
-  function handleShareWhatsApp() {
+  async function handleShareWhatsApp() {
     if (!bill || !customer || !settings) return;
-    shareBillViaWhatsApp({ bill, customer, settings });
+    try {
+      await shareBillViaWhatsApp({ bill, customer, settings });
+    } catch (error) {
+      Alert.alert('Unable to open WhatsApp', error instanceof Error ? error.message : 'Please try again.');
+    }
   }
 
-  if (billLoading || !bill || !customer || !settings) {
+  if (billLoading || customerLoading || settingsLoading || productsLoading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
+    );
+  }
+
+  if (!bill || !customer || !settings) {
+    const hasError = billError || customerError || settingsError;
+
+    function retry() {
+      if (billError) void refetchBill();
+      if (customerError) void refetchCustomer();
+      if (settingsError) void refetchSettings();
+    }
+
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text>{hasError ? 'Could not load bill details.' : 'Bill details are unavailable.'}</Text>
+        {hasError && <Text onPress={retry}>{t('retry')}</Text>}
+        <Text onPress={() => router.back()}>{t('back')}</Text>
+      </SafeAreaView>
     );
   }
 
@@ -98,7 +120,7 @@ export default function BillDetailScreen() {
             {sharingPdf ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.shareBtnText}>📄 Generate PDF & Print</Text>
+              <Text style={styles.shareBtnText}>Share PDF</Text>
             )}
           </TouchableOpacity>
 
@@ -106,7 +128,7 @@ export default function BillDetailScreen() {
             style={[styles.shareBtn, styles.waBtn]}
             onPress={handleShareWhatsApp}
           >
-            <Text style={styles.shareBtnText}>💬 Share on WhatsApp</Text>
+            <Text style={styles.shareBtnText}>Share on WhatsApp</Text>
           </TouchableOpacity>
         </View>
 

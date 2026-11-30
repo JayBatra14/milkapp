@@ -5,15 +5,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useDashboard } from '../../../src/hooks/useDashboard';
-import { useAgents } from '../../../src/hooks/useAgents';
-import { useProducts } from '../../../src/hooks/useProducts';
-import { useLeavesOnDate } from '../../../src/hooks/useLeaves';
-import { useHolidaysOnDate } from '../../../src/hooks/useHolidays';
-import { useNotifications } from '../../../src/hooks/useNotifications';
-import { today, formatDate } from '../../../src/domain/dates';
-import { formatINR } from '../../../src/domain/money';
-import { useTranslation } from '../../../src/i18n';
+import { useDashboard } from '../../../../src/hooks/useDashboard';
+import { useAgents } from '../../../../src/hooks/useAgents';
+import { useProducts } from '../../../../src/hooks/useProducts';
+import { useLeavesOnDate } from '../../../../src/hooks/useLeaves';
+import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
+import { useNotifications } from '../../../../src/hooks/useNotifications';
+import { today, formatDate } from '../../../../src/domain/dates';
+import { formatINR } from '../../../../src/domain/money';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerDashboardScreen() {
   const { t, language } = useTranslation();
@@ -41,7 +41,7 @@ export default function OwnerDashboardScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Top Header */}
       <View style={styles.header}>
         <View>

@@ -5,11 +5,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useLeaves, useApproveLeave, useRejectLeave } from '../../../src/hooks/useLeaves';
-import { useAgents } from '../../../src/hooks/useAgents';
-import { AgentLeave } from '../../../src/domain/types';
-import { formatDate } from '../../../src/domain/dates';
-import { useTranslation } from '../../../src/i18n';
+import { useLeaves, useApproveLeave, useRejectLeave } from '../../../../src/hooks/useLeaves';
+import { useAgents } from '../../../../src/hooks/useAgents';
+import { AgentLeave } from '../../../../src/domain/types';
+import { formatDate } from '../../../../src/domain/dates';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerLeavesScreen() {
   const { t } = useTranslation();
@@ -40,6 +40,7 @@ export default function OwnerLeavesScreen() {
     approveLeave(
       { id: selectedLeave.id, substituteAgentId: selectedSubstituteId },
       {
+        onError: (error) => Alert.alert('Unable to approve leave', error.message),
         onSuccess: () => {
           setSubstituteModalVisible(false);
           setSelectedLeave(null);
@@ -57,7 +58,7 @@ export default function OwnerLeavesScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>

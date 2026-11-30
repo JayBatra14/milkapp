@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { productRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { productRepo, subscribeToChanges } from '../data/index';
 import { Product, ProductPrice, DateString } from '../domain/types';
 import { today } from '../domain/dates';
 import { useEffect } from 'react';
@@ -9,8 +8,7 @@ export function useProducts() {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['products'] });
-    emitter.on('products:changed', handler);
-    return () => { emitter.off('products:changed', handler); };
+    return subscribeToChanges('products:changed', handler);
   }, [qc]);
 
   return useQuery({
@@ -31,8 +29,7 @@ export function useCurrentPrices(date: DateString = today()) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['prices'] });
-    emitter.on('products:changed', handler);
-    return () => { emitter.off('products:changed', handler); };
+    return subscribeToChanges('products:changed', handler);
   }, [qc]);
 
   return useQuery({

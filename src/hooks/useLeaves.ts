@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { leaveRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { leaveRepo, subscribeToChanges } from '../data/index';
 import { AgentLeave, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useLeaves() {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['leaves'] });
-    emitter.on('leaves:changed', handler);
-    return () => { emitter.off('leaves:changed', handler); };
+    return subscribeToChanges('leaves:changed', handler);
   }, [qc]);
 
   return useQuery({
@@ -22,8 +20,7 @@ export function useLeavesByAgent(agentId: string) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['leaves', 'agent', agentId] });
-    emitter.on('leaves:changed', handler);
-    return () => { emitter.off('leaves:changed', handler); };
+    return subscribeToChanges('leaves:changed', handler);
   }, [agentId, qc]);
 
   return useQuery({
@@ -37,8 +34,7 @@ export function useLeavesOnDate(date: DateString) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['leaves', 'date', date] });
-    emitter.on('leaves:changed', handler);
-    return () => { emitter.off('leaves:changed', handler); };
+    return subscribeToChanges('leaves:changed', handler);
   }, [date, qc]);
 
   return useQuery({

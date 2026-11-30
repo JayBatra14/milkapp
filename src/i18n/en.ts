@@ -41,6 +41,9 @@ export const en = {
   reason_other: 'Other',
 
   // Agent screens
+  tab_today: 'Today',
+  tab_calendar: 'Calendar',
+  tab_leave: 'Leave',
   today_title: "Today's Deliveries",
   morning_shift: 'Morning Shift',
   evening_shift: 'Evening Shift',

@@ -1,13 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
-import { useAuthStore } from '../../../src/store/authStore';
-import { useOrdersByCustomer } from '../../../src/hooks/useOrders';
-import { useCustomers } from '../../../src/hooks/useCustomers';
-import { today, formatDate, startOfMonth, endOfMonth } from '../../../src/domain/dates';
-import { useTranslation } from '../../../src/i18n';
-import { Order } from '../../../src/domain/types';
+import { useAuthStore } from '../../../../src/store/authStore';
+import { useOrdersByAgentInRange } from '../../../../src/hooks/useOrders';
+import { useCustomers } from '../../../../src/hooks/useCustomers';
+import { today, formatDate, startOfMonth, endOfMonth } from '../../../../src/domain/dates';
+import { useTranslation } from '../../../../src/i18n';
+import { Order } from '../../../../src/domain/types';
 
 export default function AgentCalendarScreen() {
   const { t } = useTranslation();
@@ -20,15 +20,8 @@ export default function AgentCalendarScreen() {
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
 
-  // We query orders for the month and filter by agent
-  const { data: allOrders = [], isLoading } = useOrdersByCustomer('', monthStart, monthEnd);
-  // Actually let's query via mock repo or store: orders where agentId === agentId
-  // In our custom hooks, let's load all orders in the month range
-  // We can filter the orders by agentId
-  const agentMonthOrders = useMemo(
-    () => allOrders.filter((o) => o.agentId === agentId),
-    [allOrders, agentId],
-  );
+  const { data: agentMonthOrders = [], isLoading, isError, refetch } =
+    useOrdersByAgentInRange(agentId, monthStart, monthEnd);
 
   // Marked dates map
   const markedDates = useMemo(() => {
@@ -72,7 +65,7 @@ export default function AgentCalendarScreen() {
   const customerMap = new Map(customers.map((c) => [c.id, c]));
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('calendar_title')}</Text>
         <Text style={styles.subtitle}>{t('tap_day')}</Text>
@@ -80,7 +73,10 @@ export default function AgentCalendarScreen() {
 
       <Calendar
         current={currentMonth}
-        onMonthChange={(m: any) => setCurrentMonth(m.dateString)}
+        onMonthChange={(month) => {
+          setCurrentMonth(month.dateString);
+          setSelectedDate(month.dateString);
+        }}
         onDayPress={(day: any) => setSelectedDate(day.dateString)}
         markedDates={markedDates}
         theme={{

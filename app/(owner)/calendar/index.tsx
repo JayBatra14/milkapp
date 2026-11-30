@@ -5,13 +5,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCustomers } from '../../../src/hooks/useCustomers';
 import { useAgents } from '../../../src/hooks/useAgents';
-import { useOrdersByCustomer, useUpdateOrder, useBulkCreateOrders } from '../../../src/hooks/useOrders';
+import { useOrdersByAgentInRange, useOrdersByCustomer, useUpdateOrder, useBulkCreateOrders } from '../../../src/hooks/useOrders';
 import { useProducts, useCurrentPrices } from '../../../src/hooks/useProducts';
-import { useHolidaysOnDate } from '../../../src/hooks/useHolidays';
-import { today, formatDate, startOfMonth, endOfMonth } from '../../../src/domain/dates';
+import { useHolidaysByCustomer } from '../../../src/hooks/useHolidays';
+import { useBills } from '../../../src/hooks/useBills';
+import { today, formatDate, startOfMonth, endOfMonth, isBetween, eachDayOfPeriod } from '../../../src/domain/dates';
 import { Order, Shift, DeliveryStatus } from '../../../src/domain/types';
 import { formatINR } from '../../../src/domain/money';
 import { useTranslation } from '../../../src/i18n';
@@ -21,7 +22,9 @@ export default function OwnerCalendarScreen() {
   const [selectedMonth, setSelectedMonth] = useState(today());
   const [selectedDate, setSelectedDate] = useState(today());
   const [mode, setMode] = useState<'agent' | 'customer'>('customer');
-  const [selectedId, setSelectedId] = useState<string>('cust-1');
+  const { customerId: initialCustomerId } = useLocalSearchParams<{ customerId?: string }>();
+  const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
+  const [agentId, setAgentId] = useState('');
 
   // Month range
   const monthStart = startOfMonth(selectedMonth);
@@ -30,15 +33,16 @@ export default function OwnerCalendarScreen() {
   const { data: customers = [] } = useCustomers();
   const { data: agents = [] } = useAgents();
   const { data: products = [] } = useProducts();
-  const { data: currentPrices = [] } = useCurrentPrices();
-  const { data: orders = [], isLoading } = useOrdersByCustomer(
-    mode === 'customer' ? selectedId : '',
-    monthStart,
-    monthEnd,
-  );
-  const { data: holidaysOnDate = [] } = useHolidaysOnDate(selectedDate);
-  const { mutate: updateOrder } = useUpdateOrder();
-  const { mutate: bulkCreateOrders } = useBulkCreateOrders();
+  const selectedCustomerId = customerId || customers[0]?.id || '';
+  const selectedAgentId = agentId || agents[0]?.id || '';
+  const { data: datePrices = [], isLoading: pricesLoading } = useCurrentPrices(selectedDate);
+  const customerOrders = useOrdersByCustomer(mode === 'customer' ? selectedCustomerId : '', monthStart, monthEnd);
+  const agentOrders = useOrdersByAgentInRange(mode === 'agent' ? selectedAgentId : '', monthStart, monthEnd);
+  const { data: orders = [], isLoading, isError, refetch } = mode === 'customer' ? customerOrders : agentOrders;
+  const { data: holidays = [] } = useHolidaysByCustomer(mode === 'customer' ? selectedCustomerId : '');
+  const billsQuery = useBills();
+  const { mutateAsync: updateOrder, isPending: updatingOrder } = useUpdateOrder();
+  const { mutateAsync: bulkCreateOrders, isPending: creatingOrder } = useBulkCreateOrders();
 
   // Edit / Add Order Modal
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -50,7 +54,7 @@ export default function OwnerCalendarScreen() {
 
   const customerMap = new Map(customers.map((c) => [c.id, c]));
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const priceMap = new Map(currentPrices.map((cp) => [cp.productId, cp.pricePaise]));
+  const priceMap = new Map(datePrices.map((price) => [price.productId, price.pricePaise]));
 
   // Build calendar marks
   const markedDates = useMemo(() => {
@@ -79,11 +83,19 @@ export default function OwnerCalendarScreen() {
       };
     }
 
-    if (!result[selectedDate]) {
+    for (const day of eachDayOfPeriod(monthStart, monthEnd)) {
+      if (holidays.some((holiday) => isBetween(day, holiday.startDate, holiday.endDate))) {
+        result[day] ??= { marked: true, dotColor: '#7C3AED' };
+      }
+    }
+
+    if (result[selectedDate]) {
+      result[selectedDate] = { ...result[selectedDate], selected: true, selectedColor: '#2563EB' };
+    } else {
       result[selectedDate] = { selected: true, selectedColor: '#2563EB' };
     }
     return result;
-  }, [orders, selectedDate]);
+  }, [orders, holidays, monthStart, monthEnd, selectedDate]);
 
   const selectedDateOrders = orders.filter((o) => o.date === selectedDate);
 
@@ -107,38 +119,73 @@ export default function OwnerCalendarScreen() {
   }
 
   function handleSaveOrder() {
-    const qty = parseFloat(orderQty);
-    if (!qty || qty <= 0) {
+    const quantity = Number(orderQty.trim());
+    if (!Number.isFinite(quantity) || quantity <= 0) {
       Alert.alert('Required', 'Please enter a valid quantity.');
       return;
     }
 
-    const price = priceMap.get(orderProductId) ?? 6000;
-    const items = [{ productId: orderProductId, quantity: qty, unitPricePaise: price }];
-
-    if (editingOrder) {
-      updateOrder({
-        id: editingOrder.id,
-        patch: {
-          shift: orderShift,
-          status: orderStatus,
-          items,
-        },
-      });
-    } else {
-      const cust = customerMap.get(selectedId);
-      bulkCreateOrders([
-        {
-          customerId: selectedId,
-          agentId: cust?.agentId ?? 'agent-1',
-          date: selectedDate,
-          shift: orderShift,
-          status: orderStatus,
-          items,
-        },
-      ]);
+    const previousItem = editingOrder?.items.find((item) => item.productId === orderProductId);
+    const unitPricePaise = previousItem?.unitPricePaise ?? priceMap.get(orderProductId);
+    if (unitPricePaise === undefined) {
+      Alert.alert('Price unavailable', 'Set a price effective on this delivery date.');
+      return;
     }
-    setEditModalVisible(false);
+    const item = { productId: orderProductId, quantity, unitPricePaise };
+    const previousItems = editingOrder?.items ?? [];
+    const items = previousItem
+      ? previousItems.map((entry) => entry === previousItem ? item : entry)
+      : [...previousItems, item];
+    const customer = customerMap.get(editingOrder?.customerId ?? selectedCustomerId);
+    if (!customer) return;
+
+    async function saveOrder() {
+      try {
+        if (editingOrder) {
+          await updateOrder({
+            id: editingOrder.id,
+            patch: {
+              shift: orderShift,
+              status: orderStatus,
+              items,
+              cashCollectedPaise: orderStatus === 'delivered' ? editingOrder.cashCollectedPaise : 0,
+              deliveredAt: orderStatus === 'delivered'
+                ? editingOrder.deliveredAt ?? new Date().toISOString()
+                : undefined,
+              notDeliveredReason: orderStatus === 'not_delivered'
+                ? editingOrder.notDeliveredReason
+                : undefined,
+              notDeliveredNote: orderStatus === 'not_delivered'
+                ? editingOrder.notDeliveredNote
+                : undefined,
+            },
+          });
+        } else if (customer) {
+          await bulkCreateOrders([{
+            customerId: customer.id,
+            agentId: customer.agentId,
+            date: selectedDate,
+            shift: orderShift,
+            status: orderStatus,
+            items,
+          }]);
+        }
+        setEditModalVisible(false);
+      } catch (error) {
+        Alert.alert('Unable to save order', error instanceof Error ? error.message : 'Please try again.');
+      }
+    }
+
+    const affectsIssuedBill = billsQuery.data?.some((bill) =>
+      bill.customerId === customer.id && bill.issuedAt && bill.periodEnd >= (editingOrder?.date ?? selectedDate));
+    if (affectsIssuedBill && (editingOrder?.status === 'delivered' || orderStatus === 'delivered')) {
+      Alert.alert('Update issued bills?', 'Saving this delivery will recalculate affected bills and their carry-forward balances.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Save and update', onPress: saveOrder },
+      ]);
+    } else {
+      void saveOrder();
+    }
   }
 
   return (
@@ -149,34 +196,53 @@ export default function OwnerCalendarScreen() {
           <Text style={styles.backBtnText}>← {t('back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{t('calendar_title')}</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={handleOpenAddOrder}>
-          <Text style={styles.addBtnText}>+ Order</Text>
-        </TouchableOpacity>
+        {mode === 'customer' && selectedCustomerId && selectedDate <= today() ? (
+          <TouchableOpacity style={styles.addBtn} onPress={handleOpenAddOrder}>
+            <Text style={styles.addBtnText}>+ Order</Text>
+          </TouchableOpacity>
+        ) : <View style={{ width: 60 }} />}
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Customer Selector */}
         <View style={styles.selectorCard}>
-          <Text style={styles.selectorLabel}>Select Customer:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {customers.map((c) => (
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            {(['customer', 'agent'] as const).map((filter) => (
               <TouchableOpacity
-                key={c.id}
-                style={[styles.chip, selectedId === c.id && styles.chipActive]}
-                onPress={() => setSelectedId(c.id)}
+                key={filter}
+                style={[styles.chip, mode === filter && styles.chipActive]}
+                accessibilityState={{ selected: mode === filter }}
+                onPress={() => setMode(filter)}
               >
-                <Text style={[styles.chipText, selectedId === c.id && styles.chipTextActive]}>
-                  {c.name}
+                <Text style={[styles.chipText, mode === filter && styles.chipTextActive]}>
+                  {filter === 'customer' ? 'By customer' : 'By agent'}
                 </Text>
               </TouchableOpacity>
             ))}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {(mode === 'customer' ? customers : agents).map(({ id, name }) => {
+              const isSelected = id === (mode === 'customer' ? selectedCustomerId : selectedAgentId);
+              return (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.chip, isSelected && styles.chipActive]}
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => mode === 'customer' ? setCustomerId(id) : setAgentId(id)}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>{name}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 
         {/* Interactive Month Calendar */}
         <Calendar
           current={selectedMonth}
-          onMonthChange={(m: any) => setSelectedMonth(m.dateString)}
+          onMonthChange={(month) => {
+            setSelectedMonth(month.dateString);
+            setSelectedDate(month.dateString);
+          }}
           onDayPress={(day: any) => setSelectedDate(day.dateString)}
           markedDates={markedDates}
           theme={{
@@ -201,13 +267,19 @@ export default function OwnerCalendarScreen() {
             <View style={[styles.dot, { backgroundColor: '#F59E0B' }]} />
             <Text style={styles.legendText}>{t('status_pending')}</Text>
           </View>
+          {mode === 'customer' && (
+            <View style={styles.legendItem}>
+              <View style={[styles.dot, { backgroundColor: '#7C3AED' }]} />
+              <Text style={styles.legendText}>Holiday</Text>
+            </View>
+          )}
         </View>
 
         {/* Orders on Selected Date */}
         <View style={styles.ordersCard}>
           <View style={styles.ordersHeader}>
             <Text style={styles.ordersTitle}>Deliveries on {formatDate(selectedDate)}</Text>
-            {holidaysOnDate.some((h) => h.customerId === selectedId) ? (
+            {holidays.some((holiday) => isBetween(selectedDate, holiday.startDate, holiday.endDate)) ? (
               <Text style={styles.holidayBadge}>🏖️ On Holiday</Text>
             ) : null}
           </View>
@@ -219,6 +291,7 @@ export default function OwnerCalendarScreen() {
               onPress={() => handleOpenEditOrder(o)}
             >
               <View style={{ flex: 1 }}>
+                {mode === 'agent' && <Text style={styles.itemText}>{customerMap.get(o.customerId)?.name}</Text>}
                 <Text style={styles.shiftTag}>
                   {o.shift.toUpperCase()} • Status: <Text style={{ fontWeight: '700' }}>{o.status}</Text>
                 </Text>
@@ -235,8 +308,10 @@ export default function OwnerCalendarScreen() {
             </TouchableOpacity>
           ))}
 
-          {selectedDateOrders.length === 0 ? (
-            <Text style={styles.emptyText}>No orders recorded on this day. Tap "+ Order" above to add one.</Text>
+          {isLoading ? <ActivityIndicator /> : isError ? (
+            <Text style={styles.emptyText} onPress={() => refetch()}>Could not load orders. Tap to retry.</Text>
+          ) : selectedDateOrders.length === 0 ? (
+            <Text style={styles.emptyText}>No orders recorded on this day.</Text>
           ) : null}
         </View>
       </ScrollView>
@@ -255,7 +330,10 @@ export default function OwnerCalendarScreen() {
                 <TouchableOpacity
                   key={p.id}
                   style={[styles.chip, orderProductId === p.id && styles.chipActive]}
-                  onPress={() => setOrderProductId(p.id)}
+                  onPress={() => {
+                    setOrderProductId(p.id);
+                    setOrderQty(editingOrder?.items.find((item) => item.productId === p.id)?.quantity.toString() ?? '1');
+                  }}
                 >
                   <Text style={[styles.chipText, orderProductId === p.id && styles.chipTextActive]}>
                     {p.nameEn}
@@ -301,7 +379,9 @@ export default function OwnerCalendarScreen() {
               <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setEditModalVisible(false)}>
                 <Text style={{ fontWeight: '600', color: '#334155' }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleSaveOrder}>
+              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleSaveOrder}
+                disabled={pricesLoading || billsQuery.isLoading || updatingOrder || creatingOrder}
+              >
                 <Text style={{ fontWeight: '700', color: '#fff' }}>Save Order</Text>
               </TouchableOpacity>
             </View>

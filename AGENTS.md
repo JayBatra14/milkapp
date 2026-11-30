@@ -25,7 +25,13 @@ This is an Expo/React Native mobile application built for dairy shop owners and 
    - Generating a bill twice updates the existing bill rather than duplicating it.
    - Delivered orders carry forward unpaid balances from previous periods and credit payments received.
 
-4. **Commands**:
+4. **Navigation & UI Best Practices**:
+   - **Safe Area Insets for Tabs**: Both `app/(agent)/_layout.tsx` and `app/(owner)/_layout.tsx` dynamically compute `tabBarHeight` and `paddingBottom` using `useSafeAreaInsets().bottom` (`Math.max(insets.bottom, 10)`), preventing overlap with Android 3-button navigation bars and iOS home indicators.
+   - **Expo Router Tabs Sub-Routes**: Non-tab screens located in tab groups (`customers/[customerId]`, `billing/[billId]`, `today/[orderId]`, `agents/index`, etc.) are registered in `<Tabs>` using `options={{ href: null, tabBarStyle: { display: 'none' } }}` so Expo Router routes to them without bouncing back to default tab indexes.
+   - **Segment-Aware Auth Routing**: Root navigator (`app/_layout.tsx`) checks `useSegments()[0]` before issuing `router.replace` calls to avoid redirecting users who are actively browsing inside `(owner)` or `(agent)` routes.
+   - **Interactive Calendar Selection**: Date inputs for leaves and holidays utilize modal `react-native-calendars` pickers, ensuring date format compliance (`YYYY-MM-DD`) and preventing user input typos.
+
+5. **Commands**:
    ```bash
    npx expo start              # Start the development server
    npx jest __tests__/domain   # Run pure domain unit tests

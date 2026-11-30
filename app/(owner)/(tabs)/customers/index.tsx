@@ -5,11 +5,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../src/hooks/useCustomers';
-import { useAgents } from '../../../src/hooks/useAgents';
-import { Customer } from '../../../src/domain/types';
-import { formatINR } from '../../../src/domain/money';
-import { useTranslation } from '../../../src/i18n';
+import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../../src/hooks/useCustomers';
+import { useAgents } from '../../../../src/hooks/useAgents';
+import { Customer } from '../../../../src/domain/types';
+import { formatINR } from '../../../../src/domain/money';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerCustomersScreen() {
   const { t } = useTranslation();
@@ -117,7 +117,7 @@ export default function OwnerCustomersScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -202,7 +202,7 @@ export default function OwnerCustomersScreen() {
               <TouchableOpacity
                 style={[styles.card, isStopped && styles.cardStopped]}
                 activeOpacity={0.8}
-                onPress={() => router.push(`/(owner)/customers/${item.id}` as any)}
+                onPress={() => router.push({ pathname: '/(owner)/customers/[customerId]', params: { customerId: item.id } })}
               >
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1 }}>

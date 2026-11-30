@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customerRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { customerRepo, subscribeToChanges } from '../data/index';
 import { Customer } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useCustomers() {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['customers'] });
-    emitter.on('customers:changed', handler);
-    return () => { emitter.off('customers:changed', handler); };
+    return subscribeToChanges('customers:changed', handler);
   }, [qc]);
 
   return useQuery({
@@ -22,8 +20,7 @@ export function useCustomersByAgent(agentId: string) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['customers', 'agent', agentId] });
-    emitter.on('customers:changed', handler);
-    return () => { emitter.off('customers:changed', handler); };
+    return subscribeToChanges('customers:changed', handler);
   }, [agentId, qc]);
 
   return useQuery({

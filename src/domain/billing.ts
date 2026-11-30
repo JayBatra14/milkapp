@@ -64,10 +64,7 @@ export function calculateBill(params: CalculateBillParams): BillDraft {
   }
 
   // Sort chronologically, then morning before evening
-  items.sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    return a.shift === 'morning' ? -1 : 1;
-  });
+  items.sort((a, b) => a.date.localeCompare(b.date) || Number(a.shift === 'evening') - Number(b.shift === 'evening'));
 
   const subtotalPaise = sumPaise(items.map((i) => i.lineTotalPaise));
 

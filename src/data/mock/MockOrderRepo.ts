@@ -1,18 +1,32 @@
-import { getState, setState, delay, genId } from './store';
+import { getState, setState, delay, genId, fastForwardToDate } from './store';
 import { Order, DateString } from '../../domain/types';
-import { OrderRepo } from '../repositories/index';
+import { OrderRepo, StoreEvent } from '../repositories/index';
+import { today } from '../../domain/dates';
+import { refreshBills } from './billingState';
+
+const orderEvents: StoreEvent[] = ['orders:changed', 'bills:changed', 'payments:changed'];
 
 export class MockOrderRepo implements OrderRepo {
   async getByDate(date: DateString): Promise<Order[]> {
     await delay();
+    if (date === today()) await fastForwardToDate(date);
     const s = await getState();
     return JSON.parse(JSON.stringify(s.orders.filter((o) => o.date === date)));
   }
 
   async getByAgent(agentId: string, date: DateString): Promise<Order[]> {
     await delay();
+    if (date === today()) await fastForwardToDate(date);
     const s = await getState();
     return JSON.parse(JSON.stringify(s.orders.filter((o) => o.agentId === agentId && o.date === date)));
+  }
+
+  async getByAgentInRange(agentId: string, start: DateString, end: DateString): Promise<Order[]> {
+    await delay();
+    const s = await getState();
+    return JSON.parse(JSON.stringify(s.orders.filter(
+      (order) => order.agentId === agentId && order.date >= start && order.date <= end,
+    )));
   }
 
   async getByCustomer(customerId: string, start: DateString, end: DateString): Promise<Order[]> {
@@ -34,23 +48,45 @@ export class MockOrderRepo implements OrderRepo {
     await delay();
     const now = new Date().toISOString();
     const order: Order = { ...data, id: genId('ord'), createdAt: now, updatedAt: now };
-    await setState((prev) => ({ ...prev, orders: [...prev.orders, order] }), 'orders:changed');
+    await setState((state) => refreshBills(
+      { ...state, orders: [...state.orders, order] }, order.customerId, order.date, now,
+    ), orderEvents);
     return JSON.parse(JSON.stringify(order));
   }
 
   async update(id: string, patch: Partial<Order>): Promise<Order> {
     await delay();
     const now = new Date().toISOString();
-    let updated: Order | undefined;
-    await setState((prev) => {
-      const orders = prev.orders.map((o) => {
-        if (o.id !== id) return o;
-        updated = { ...o, ...patch, id, updatedAt: now };
-        return updated;
-      });
-      return { ...prev, orders };
-    }, 'orders:changed');
-    if (!updated) throw new Error(`Order ${id} not found`);
+    let updated!: Order;
+    await setState((state) => {
+      const previous = state.orders.find((order) => order.id === id);
+      if (!previous) throw new Error(`Order ${id} not found`);
+      updated = { ...previous, ...patch, id, updatedAt: now };
+      const next = {
+        ...state,
+        orders: state.orders.map((order) => order.id === id ? updated : order),
+      };
+
+      if (previous.status !== 'not_delivered' && updated.status === 'not_delivered') {
+        const customer = state.customers.find((entry) => entry.id === updated.customerId);
+        next.notifications = [...state.notifications, {
+          id: genId('notif'),
+          type: 'delivery_not_delivered',
+          title: 'Delivery not completed',
+          body: `${customer?.name ?? 'Customer'} · ${updated.date} · ${updated.shift}`,
+          relatedId: id,
+          isRead: false,
+          createdAt: now,
+        }];
+      }
+      if (previous.customerId !== updated.customerId) {
+        return refreshBills(
+          refreshBills(next, previous.customerId, previous.date, now),
+          updated.customerId, updated.date, now,
+        );
+      }
+      return refreshBills(next, updated.customerId, [previous.date, updated.date].sort()[0], now);
+    }, [...orderEvents, 'notifications:changed']);
     return JSON.parse(JSON.stringify(updated));
   }
 
@@ -58,13 +94,23 @@ export class MockOrderRepo implements OrderRepo {
     await delay();
     const now = new Date().toISOString();
     const orders: Order[] = data.map((d) => ({ ...d, id: genId('ord'), createdAt: now, updatedAt: now }));
-    await setState((prev) => ({ ...prev, orders: [...prev.orders, ...orders] }), 'orders:changed');
+    await setState((state) => orders.reduce(
+      (next, order) => refreshBills(next, order.customerId, order.date, now),
+      { ...state, orders: [...state.orders, ...orders] },
+    ), orderEvents);
     return JSON.parse(JSON.stringify(orders));
   }
 
   async delete(id: string): Promise<void> {
     await delay();
-    await setState((prev) => ({ ...prev, orders: prev.orders.filter((o) => o.id !== id) }), 'orders:changed');
+    await setState((state) => {
+      const removed = state.orders.find((order) => order.id === id);
+      if (!removed) return state;
+      return refreshBills(
+        { ...state, orders: state.orders.filter((order) => order.id !== id) },
+        removed.customerId, removed.date, new Date().toISOString(),
+      );
+    }, orderEvents);
   }
 }
 

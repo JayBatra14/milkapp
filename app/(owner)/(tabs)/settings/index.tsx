@@ -4,18 +4,18 @@ import {
   TextInput, Switch, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { useSettings, useUpdateSettings } from '../../../src/hooks/useSettings';
-import { useLogout } from '../../../src/hooks/useAuth';
-import { resetStore, fastForwardToDate } from '../../../src/data/mock/store';
-import { addDays, today } from '../../../src/domain/dates';
-import { useTranslation } from '../../../src/i18n';
+import { useSettings, useUpdateSettings } from '../../../../src/hooks/useSettings';
+import { useLogout } from '../../../../src/hooks/useAuth';
+import { useDemoTools } from '../../../../src/hooks/useDemoTools';
+import { addDays, today } from '../../../../src/domain/dates';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerSettingsScreen() {
   const { t, language } = useTranslation();
   const { data: settings } = useSettings();
   const { mutate: updateSettings } = useUpdateSettings();
   const { mutate: logout } = useLogout();
+  const { resetDemo, generateOrders } = useDemoTools();
 
   const [shopName, setShopName] = useState(settings?.shopName ?? 'Shree Dairy');
   const [upiId, setUpiId] = useState(settings?.upiId ?? 'shreedairy@upi');
@@ -48,8 +48,12 @@ export default function OwnerSettingsScreen() {
         text: t('reset_data'),
         style: 'destructive',
         onPress: async () => {
-          await resetStore();
-          logout(undefined, { onSuccess: () => router.replace('/login') });
+          try {
+            await resetDemo.mutateAsync();
+            logout();
+          } catch (error) {
+            Alert.alert('Unable to reset demo data', error instanceof Error ? error.message : 'Please try again.');
+          }
         },
       },
     ]);
@@ -57,7 +61,7 @@ export default function OwnerSettingsScreen() {
 
   async function handleFastForward() {
     try {
-      const count = await fastForwardToDate(targetDate);
+      const count = await generateOrders.mutateAsync(targetDate.trim());
       Alert.alert('Fast-Forward Complete', `Generated/loaded ${count} orders for ${targetDate}`);
     } catch (e: any) {
       Alert.alert('Error', e.message);
@@ -65,7 +69,7 @@ export default function OwnerSettingsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Top Header */}
       <View style={styles.header}>
         <Text style={styles.title}>{t('settings_title')}</Text>
@@ -131,7 +135,7 @@ export default function OwnerSettingsScreen() {
 
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={() => logout(undefined, { onSuccess: () => router.replace('/login') })}
+            onPress={() => logout()}
           >
             <Text style={styles.actionBtnText}>🔄 {t('switch_role')}</Text>
           </TouchableOpacity>

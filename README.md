@@ -124,6 +124,13 @@ In **Settings > Demo tools**:
 - **Fast-forward**: Generate pending orders for any future date (e.g. tomorrow or next week).
 - **Reset Demo Data**: Wipes local storage and restores the fresh dynamic seed dataset.
 
+## 📱 UI & Navigation Features
+
+- **Tab bar safe areas**. The Owner and Agent tab bars reserve the device’s bottom inset and use short, single-line labels.
+- **Interactive Calendar Pickers**: Agent leave requests and customer holiday additions feature interactive modal calendars powered by `react-native-calendars` for smooth, touch-friendly date range selection.
+- **Detail screens**. Each role has a stack with a nested tab navigator. Orders, customer profiles, bills, and owner utilities open on the stack with Back navigation.
+- **Zero-Redirect Auth Guard**: Segment-aware route matching (`useSegments()`) ensures seamless navigation across sub-screens without accidental redirections back to root or dashboard.
+
 ---
 
 ## 📋 End-to-End Verification Test Script
@@ -145,9 +152,9 @@ Follow these 3 steps to verify the entire system loop:
 
 ### Step 3: Owner generates and shares monthly Bill
 1. Tap the **Billing** tab.
-2. Select the current or previous month.
+2. Select the current month so the delivery and optional cash from Step 1 are included.
 3. Locate **Rajesh Sharma** and tap **"Generate Bill"** (or tap **"Generate All Bills"**).
 4. Tap **"View & Share PDF"** on the generated bill:
-   - View itemized table grouped by date and shift.
-   - Tap **"Generate PDF & Print"** to test native PDF preview and file sharing.
+   - Check the itemized table and confirm that any cash collected appears under payments received.
+   - Tap **"Share PDF"** to generate the PDF and open the native share sheet.
    - Tap **"Share on WhatsApp"** to test pre-filled WhatsApp billing summary.

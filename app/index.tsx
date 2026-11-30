@@ -1,5 +1,9 @@
-import { Redirect } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
 
 export default function Index() {
-  return <Redirect href="/login" />;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' }}>
+      <ActivityIndicator color="#2563EB" size="large" />
+    </View>
+  );
 }

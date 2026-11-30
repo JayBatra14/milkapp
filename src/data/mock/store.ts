@@ -1,29 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import EventEmitter from 'eventemitter3';
-import { buildSeedData, SeedData } from './seed';
+import { buildSeedData } from './seed';
+import type { StoreEvent } from '../repositories';
 import {
   Agent, Bill, Customer, CustomerHoliday, AgentLeave, Order,
   Payment, Product, ProductPrice, AppNotification,
   ShopSettings, StandingOrderLine, User, DateString,
 } from '../../domain/types';
 import { generateDailyOrders } from '../../domain/orderGeneration';
+import { today } from '../../domain/dates';
+import { refreshBills } from './billingState';
 
 const STORAGE_KEY = 'dairy_ledger_mock_store_v1';
 const MOCK_DELAY_MS = 300;
 
 export const emitter = new EventEmitter();
-
-export type StoreEvent =
-  | 'orders:changed'
-  | 'customers:changed'
-  | 'agents:changed'
-  | 'leaves:changed'
-  | 'holidays:changed'
-  | 'bills:changed'
-  | 'payments:changed'
-  | 'notifications:changed'
-  | 'settings:changed'
-  | 'products:changed';
 
 export interface StoreState {
   settings: ShopSettings;
@@ -41,6 +32,8 @@ export interface StoreState {
   notifications: AppNotification[];
   currentUserId: string | null;
   seeded: boolean;
+  generatedDates?: DateString[];
+  deliveryCashIncludedInBills?: boolean;
 }
 
 let _state: StoreState | null = null;
@@ -53,96 +46,100 @@ function defaultState(): StoreState {
     ...seed,
     currentUserId: null,
     seeded: true,
+    deliveryCashIncludedInBills: true,
+    generatedDates: [...new Set([...seed.orders.map((order) => order.date), today()])],
   };
 }
 
-async function persist() {
-  if (!_state) return;
-  try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(_state));
-  } catch (e) {
-    console.warn('[MockStore] persist failed:', e);
-  }
+function persist(state: StoreState) {
+  return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
+
+let pendingWrite: Promise<void> = Promise.resolve();
 
 async function hydrate() {
   if (_hydrated) return;
   if (_hydratingPromise) return _hydratingPromise;
 
   _hydratingPromise = (async () => {
-    try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoreState;
-        if (parsed.seeded) {
-          _state = parsed;
-          _hydrated = true;
-          return;
-        }
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    let saved: StoreState | undefined;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as StoreState | null;
+        if (parsed?.seeded) saved = parsed;
+      } catch (error) {
+        console.warn('[MockStore] Invalid saved data, using demo seed:', error);
       }
-    } catch (e) {
-      console.warn('[MockStore] hydrate failed, falling back to seed:', e);
     }
-    _state = defaultState();
+
+    let state = saved ?? defaultState();
+    if (saved && !saved.deliveryCashIncludedInBills) {
+      const firstCashDateByCustomer = new Map<string, DateString>();
+      for (const order of saved.orders) {
+        if (order.status !== 'delivered' || (order.cashCollectedPaise ?? 0) <= 0) continue;
+        const first = firstCashDateByCustomer.get(order.customerId);
+        if (!first || order.date < first) firstCashDateByCustomer.set(order.customerId, order.date);
+      }
+      const now = new Date().toISOString();
+      for (const [customerId, firstCashDate] of firstCashDateByCustomer) {
+        state = refreshBills(state, customerId, firstCashDate, now);
+      }
+      state = { ...state, deliveryCashIncludedInBills: true };
+    }
+
+    if (state !== saved) await persist(state);
+    _state = state;
     _hydrated = true;
-    await persist();
-  })();
+  })().finally(() => {
+    _hydratingPromise = null;
+  });
 
   return _hydratingPromise;
 }
 
 export async function resetStore(): Promise<void> {
-  _state = defaultState();
-  _hydrated = true;
-  await persist();
   const allEvents: StoreEvent[] = [
     'orders:changed', 'customers:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
     'products:changed',
   ];
-  allEvents.forEach((ev) => emitter.emit(ev));
+  await setState(() => defaultState(), allEvents);
 }
 
 /** Fast-forward helper: generates orders for any chosen date if not already generated */
 export async function fastForwardToDate(targetDate: DateString): Promise<number> {
-  await hydrate();
-  const s = _state!;
-  const existingForDate = s.orders.filter((o) => o.date === targetDate);
-  if (existingForDate.length > 0) {
-    return existingForDate.length;
-  }
+  let count = 0;
+  await setState((state) => {
+    count = state.orders.filter((order) => order.date === targetDate).length;
+    if (count > 0 || state.generatedDates?.includes(targetDate)) return state;
 
-  const activeCustomers = s.customers.filter((c) => c.status === 'active');
-  const inputs = generateDailyOrders({
-    date: targetDate,
-    customers: activeCustomers,
-    standingOrders: s.standingOrders,
-    leaves: s.leaves,
-    holidays: s.holidays,
-    productPrices: s.productPrices,
-  });
-
-  const now = new Date().toISOString();
-  const newOrders: Order[] = inputs.map((inp, idx) => ({
-    id: `ord-ff-${targetDate}-${idx + 1}-${Date.now()}`,
-    customerId: inp.customerId,
-    agentId: inp.agentId,
-    date: inp.date,
-    shift: inp.shift,
-    status: 'pending',
-    items: inp.items,
-    createdAt: now,
-    updatedAt: now,
-  }));
-
-  _state = {
-    ...s,
-    orders: [...s.orders, ...newOrders],
-  };
-  await persist();
-  emitter.emit('orders:changed');
-  return newOrders.length;
+    const inputs = generateDailyOrders({
+      date: targetDate,
+      customers: state.customers,
+      standingOrders: state.standingOrders.filter((line) =>
+        state.products.some((product) => product.id === line.productId && product.isAvailable)),
+      leaves: state.leaves,
+      holidays: state.holidays,
+      productPrices: state.productPrices,
+    });
+    const now = new Date().toISOString();
+    const newOrders: Order[] = inputs.map((input) => ({
+      ...input,
+      id: genId('ord'),
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    }));
+    count = newOrders.length;
+    return {
+      ...state,
+      generatedDates: [...(state.generatedDates ?? []), targetDate],
+      orders: [...state.orders, ...newOrders],
+    };
+  }, 'orders:changed');
+  return count;
 }
 
 export function delay(ms = MOCK_DELAY_MS): Promise<void> {
@@ -156,12 +153,18 @@ export async function getState(): Promise<StoreState> {
 
 export async function setState(
   updater: (s: StoreState) => StoreState,
-  event?: StoreEvent,
+  events: StoreEvent | StoreEvent[] = [],
 ): Promise<void> {
-  await hydrate();
-  _state = updater(_state!);
-  await persist();
-  if (event) emitter.emit(event);
+  const write = pendingWrite.then(async () => {
+    await hydrate();
+    const next = updater(_state!);
+    if (next === _state) return;
+    await persist(next);
+    _state = next;
+    for (const event of [events].flat()) emitter.emit(event);
+  });
+  pendingWrite = write.catch(() => {});
+  return write;
 }
 
 export function genId(prefix: string): string {

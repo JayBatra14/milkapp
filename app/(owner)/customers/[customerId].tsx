@@ -4,6 +4,7 @@ import {
   Modal, TextInput, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Calendar } from 'react-native-calendars';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
@@ -22,7 +23,7 @@ export default function CustomerDetailScreen() {
   const { t, language } = useTranslation();
   const { customerId } = useLocalSearchParams<{ customerId: string }>();
 
-  const { data: customer, isLoading } = useCustomer(customerId ?? '');
+  const { data: customer, isLoading, isError, refetch } = useCustomer(customerId ?? '');
   const { data: standingOrders = [] } = useStandingOrdersByCustomer(customerId ?? '');
   const { data: holidays = [] } = useHolidaysByCustomer(customerId ?? '');
   const { data: balancePaise = 0 } = useCustomerBalance(customerId ?? '');
@@ -48,6 +49,7 @@ export default function CustomerDetailScreen() {
   const [holStart, setHolStart] = useState(addDays(today(), 1));
   const [holEnd, setHolEnd] = useState(addDays(today(), 3));
   const [holNote, setHolNote] = useState('');
+  const [holCalendarTarget, setHolCalendarTarget] = useState<'start' | 'end' | null>(null);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
   const agentMap = new Map(agents.map((a) => [a.id, a]));
@@ -103,11 +105,21 @@ export default function CustomerDetailScreen() {
     );
   }
 
-  if (isLoading || !customer) {
+  if (isLoading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text>{isError ? 'Could not load customer.' : 'Customer not found.'}</Text>
+        {isError && <Text onPress={() => refetch()}>{t('retry')}</Text>}
+        <Text onPress={() => router.back()}>{t('back')}</Text>
+      </SafeAreaView>
     );
   }
 
@@ -211,6 +223,13 @@ export default function CustomerDetailScreen() {
           ) : null}
         </View>
 
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => router.push({ pathname: '/(owner)/calendar', params: { customerId: customer.id } })}
+        >
+          <Text style={styles.sectionTitle}>{t('calendar_title')} →</Text>
+        </TouchableOpacity>
+
         {/* Recent Bills */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>💰 Bills Issued ({bills.length})</Text>
@@ -218,7 +237,7 @@ export default function CustomerDetailScreen() {
             <TouchableOpacity
               key={b.id}
               style={styles.itemRow}
-              onPress={() => router.push(`/(owner)/billing/${b.id}` as any)}
+              onPress={() => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: b.id } })}
             >
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemTitle}>
@@ -319,13 +338,32 @@ export default function CustomerDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Add Customer Holiday</Text>
-            <Text style={styles.label}>From Date (YYYY-MM-DD):</Text>
-            <TextInput style={styles.input} value={holStart} onChangeText={setHolStart} />
 
-            <Text style={styles.label}>To Date (YYYY-MM-DD):</Text>
-            <TextInput style={styles.input} value={holEnd} onChangeText={setHolEnd} />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>From Date:</Text>
+                <TouchableOpacity
+                  style={[styles.input, { justifyContent: 'center' }]}
+                  onPress={() => setHolCalendarTarget('start')}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>📅 {holStart}</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>{formatDate(holStart)}</Text>
+                </TouchableOpacity>
+              </View>
 
-            <Text style={styles.label}>Note (optional):</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>To Date:</Text>
+                <TouchableOpacity
+                  style={[styles.input, { justifyContent: 'center' }]}
+                  onPress={() => setHolCalendarTarget('end')}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>📅 {holEnd}</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>{formatDate(holEnd)}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text style={[styles.label, { marginTop: 10 }]}>Note (optional):</Text>
             <TextInput style={styles.input} placeholder="e.g. Vacation" value={holNote} onChangeText={setHolNote} />
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
@@ -336,6 +374,59 @@ export default function CustomerDetailScreen() {
                 <Text style={{ fontWeight: '700', color: '#fff' }}>Save</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Calendar Date Picker Modal for Holiday */}
+      <Modal
+        visible={holCalendarTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHolCalendarTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { maxWidth: 360 }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={styles.modalTitle}>
+                {holCalendarTarget === 'start' ? 'Select From Date' : 'Select To Date'}
+              </Text>
+              <TouchableOpacity onPress={() => setHolCalendarTarget(null)}>
+                <Text style={{ fontSize: 18, color: '#64748B', padding: 4 }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <Calendar
+              current={holCalendarTarget === 'start' ? holStart : holEnd}
+              minDate={holCalendarTarget === 'end' ? holStart : today()}
+              onDayPress={(day) => {
+                if (holCalendarTarget === 'start') {
+                  setHolStart(day.dateString);
+                  if (holEnd < day.dateString) {
+                    setHolEnd(day.dateString);
+                  }
+                } else {
+                  setHolEnd(day.dateString);
+                }
+                setHolCalendarTarget(null);
+              }}
+              markedDates={{
+                [holCalendarTarget === 'start' ? holStart : holEnd]: {
+                  selected: true,
+                  selectedColor: '#2563EB',
+                },
+              }}
+              theme={{
+                todayTextColor: '#2563EB',
+                arrowColor: '#2563EB',
+                selectedDayBackgroundColor: '#2563EB',
+              }}
+            />
+            <TouchableOpacity
+              style={{ marginTop: 12, paddingVertical: 10, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#E2E8F0' }}
+              onPress={() => setHolCalendarTarget(null)}
+            >
+              <Text style={{ fontSize: 14, color: '#64748B', fontWeight: '600' }}>Cancel</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

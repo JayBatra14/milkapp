@@ -5,11 +5,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useBills, useGenerateBill, useGenerateAllBills } from '../../../src/hooks/useBills';
-import { useCustomers } from '../../../src/hooks/useCustomers';
-import { today, prevMonthStart, nextMonthStart, formatMonthYear } from '../../../src/domain/dates';
-import { formatINR } from '../../../src/domain/money';
-import { useTranslation } from '../../../src/i18n';
+import { useBills, useGenerateBill, useGenerateAllBills } from '../../../../src/hooks/useBills';
+import { useCustomers } from '../../../../src/hooks/useCustomers';
+import { today, prevMonthStart, nextMonthStart, formatMonthYear } from '../../../../src/domain/dates';
+import { formatINR } from '../../../../src/domain/money';
+import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerBillingScreen() {
   const { t } = useTranslation();
@@ -30,9 +30,10 @@ export default function OwnerBillingScreen() {
     generateBill(
       { customerId, monthDate: selectedMonth },
       {
+        onError: (error) => Alert.alert('Unable to generate bill', error.message),
         onSuccess: (savedBill) => {
           Alert.alert('Bill Generated', `Bill for ${formatMonthYear(selectedMonth)} generated successfully!`, [
-            { text: 'View Bill', onPress: () => router.push(`/(owner)/billing/${savedBill.id}` as any) },
+            { text: 'View Bill', onPress: () => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: savedBill.id } }) },
             { text: 'OK' },
           ]);
         },
@@ -52,6 +53,7 @@ export default function OwnerBillingScreen() {
             generateAll(
               { monthDate: selectedMonth },
               {
+                onError: (error) => Alert.alert('Unable to finish generating bills', error.message),
                 onSuccess: (res) => {
                   Alert.alert('Completed', `Generated ${res.length} bills for ${formatMonthYear(selectedMonth)}.`);
                 },
@@ -64,7 +66,7 @@ export default function OwnerBillingScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       {/* Top Header */}
       <View style={styles.header}>
         <View>
@@ -200,7 +202,7 @@ export default function OwnerBillingScreen() {
                     <>
                       <TouchableOpacity
                         style={[styles.actionBtn, styles.viewBtn]}
-                        onPress={() => router.push(`/(owner)/billing/${bill.id}` as any)}
+                        onPress={() => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: bill.id } })}
                       >
                         <Text style={styles.viewBtnText}>📄 View & Share PDF</Text>
                       </TouchableOpacity>

@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { paymentRepo } from '../data/index';
-import { emitter } from '../data/mock/store';
+import { paymentRepo, subscribeToChanges } from '../data/index';
 import { Payment, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -8,8 +7,7 @@ export function useAllPayments() {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['payments'] });
-    emitter.on('payments:changed', handler);
-    return () => { emitter.off('payments:changed', handler); };
+    return subscribeToChanges('payments:changed', handler);
   }, [qc]);
 
   return useQuery({
@@ -22,8 +20,7 @@ export function usePaymentsByCustomer(customerId: string) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['payments', 'customer', customerId] });
-    emitter.on('payments:changed', handler);
-    return () => { emitter.off('payments:changed', handler); };
+    return subscribeToChanges('payments:changed', handler);
   }, [customerId, qc]);
 
   return useQuery({

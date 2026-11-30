@@ -22,3 +22,25 @@ export { mockNotificationRepo as notificationRepo } from './mock/MockNotificatio
 export { mockSettingsRepo as settingsRepo } from './mock/MockSettingsRepo';
 
 export const IS_MOCK = true;
+
+import { emitter, delay, fastForwardToDate, resetStore } from './mock/store';
+import type { DemoRepo, StoreEvent } from './repositories';
+
+export const demoRepo: DemoRepo = {
+  async reset() {
+    await delay();
+    await resetStore();
+  },
+  async generateOrders(date) {
+    await delay();
+    return fastForwardToDate(date);
+  },
+};
+
+export function subscribeToChanges(events: StoreEvent | StoreEvent[], listener: () => void) {
+  const names = [events].flat();
+  for (const name of names) emitter.on(name, listener);
+  return () => {
+    for (const name of names) emitter.off(name, listener);
+  };
+}

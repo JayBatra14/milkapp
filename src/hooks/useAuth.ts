@@ -37,7 +37,7 @@ export function useLogin() {
     mutationFn: (userId: string) => authRepo.login(userId),
     onSuccess: (data) => {
       setUser(data.user);
-      qc.invalidateQueries({ queryKey: ['session'] });
+      qc.setQueryData(['session'], data);
     },
   });
 }
@@ -49,7 +49,7 @@ export function useLogout() {
     mutationFn: () => authRepo.logout(),
     onSuccess: () => {
       setUser(null);
-      qc.clear();
+      qc.setQueryData(['session'], null);
     },
   });
 }
