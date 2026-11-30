@@ -1,5 +1,7 @@
+import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { Bill, Customer, ShopSettings } from '../domain/types';
 import { formatINR } from '../domain/money';
 import { formatDate } from '../domain/dates';
@@ -126,9 +128,23 @@ export async function generateAndShareBillPdf({
 </html>
   `;
 
-  const { uri } = await Print.printToFileAsync({ html });
+  const needsScopedFile = Platform.OS === 'android';
+  const { uri, base64 } = await Print.printToFileAsync({ html, base64: needsScopedFile });
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, {
+    let shareUri = uri;
+    if (needsScopedFile) {
+      if (!base64) {
+        throw new Error('The bill PDF could not be generated. Please try again.');
+      }
+
+      // Expo Print uses the host app's cache on Android. Expo Go sharing requires the project's cache.
+      const filename = uri.slice(uri.lastIndexOf('/') + 1);
+      const file = new File(Paths.cache, filename);
+      await file.write(base64, { encoding: 'base64' });
+      shareUri = file.uri;
+    }
+
+    await Sharing.shareAsync(shareUri, {
       UTI: 'com.adobe.pdf',
       mimeType: 'application/pdf',
       dialogTitle: 'Share bill PDF',

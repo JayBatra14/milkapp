@@ -1,10 +1,16 @@
+import { File, Paths } from 'expo-file-system';
 import * as Linking from 'expo-linking';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { buildSeedData } from '../../src/data/mock/seed';
 import { generateAndShareBillPdf } from '../../src/utils/pdf';
 import { shareBillViaWhatsApp } from '../../src/utils/whatsapp';
 
+jest.mock('expo-file-system', () => ({
+  File: jest.fn(),
+  Paths: { cache: { uri: 'file:///cache/ExperienceData/milkapp/' } },
+}));
 jest.mock('expo-print', () => ({
   printToFileAsync: jest.fn(),
   printAsync: jest.fn(),
@@ -22,18 +28,28 @@ const bill = seed.bills[0];
 const customer = seed.customers.find((entry) => entry.id === bill.customerId)!;
 const settings = seed.settings;
 
-test('generates an invoice PDF and shares the generated file', async () => {
-  const uri = 'file:///tmp/invoice.pdf';
-  jest.mocked(Print.printToFileAsync).mockResolvedValue({ uri, numberOfPages: 1 });
+afterEach(() => jest.restoreAllMocks());
+
+test('writes the generated Android invoice PDF to the project cache before sharing', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const uri = 'file:///cache/Print/invoice.pdf';
+  const base64 = 'JVBERi0xLjc=';
+  const shareUri = `${Paths.cache.uri}invoice.pdf`;
+  const write = jest.fn(async () => {});
+  jest.mocked(File).mockImplementationOnce(() => ({ uri: shareUri, write }) as unknown as File);
+  jest.mocked(Print.printToFileAsync).mockResolvedValue({ uri, base64, numberOfPages: 1 });
   jest.mocked(Sharing.isAvailableAsync).mockResolvedValue(true);
 
   await generateAndShareBillPdf({ bill, customer, settings, productNames: {} });
 
   const [options] = jest.mocked(Print.printToFileAsync).mock.calls[0];
+  expect(options?.base64).toBe(true);
   expect(options?.html).toContain(customer.name);
   expect(options?.html).toContain(settings.shopName);
   expect(options?.html).toContain('upi%3A%2F%2Fpay');
-  expect(Sharing.shareAsync).toHaveBeenCalledWith(uri, expect.objectContaining({ mimeType: 'application/pdf' }));
+  expect(File).toHaveBeenCalledWith(Paths.cache, 'invoice.pdf');
+  expect(write).toHaveBeenCalledWith(base64, { encoding: 'base64' });
+  expect(Sharing.shareAsync).toHaveBeenCalledWith(shareUri, expect.objectContaining({ mimeType: 'application/pdf' }));
 });
 
 test('opens a prefilled WhatsApp bill and falls back to the web link', async () => {
