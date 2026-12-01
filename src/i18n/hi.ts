@@ -1,6 +1,23 @@
 import { TranslationKeys } from './en';
 
 export const hi: Record<TranslationKeys, string> = {
+  search_deliveries: 'नाम या मोबाइल नंबर से खोजें',
+  all_shifts: 'सभी शिफ़्ट',
+  no_matching_deliveries: 'कोई मैच करती डिलीवरी नहीं मिली',
+  delivery_products: 'उत्पाद ({{count}})',
+  delivery_product_totals: 'आज के उत्पादों का विवरण',
+  no_delivery_products: 'आज के लिए कोई मात्रा नहीं है।',
+  order_amount: 'ऑर्डर की राशि',
+  delivered_bill_total: 'पूरी हुई डिलीवरी की कुल राशि',
+  add_extra_products: 'उत्पाद जोड़ें',
+  add_pending_order: 'लंबित ऑर्डर बनाएँ',
+  no_orderable_products: 'आज किसी उपलब्ध उत्पाद की कीमत दर्ज नहीं है।',
+  invalid_order_quantity: 'हर चुने हुए उत्पाद के लिए शून्य से अधिक मात्रा डालें। अधिकतम तीन दशमलव अंक डाल सकते हैं।',
+  add_vacation: 'छुट्टी जोड़ें',
+  on_vacation: 'आज छुट्टी पर हैं',
+  vacation_start: 'शुरू होने की तारीख',
+  vacation_end: 'समाप्ति की तारीख',
+  vacation_saved: 'छुट्टी सहेजी गई',
   app_name: 'डेयरी लेजर',
   shop_name: 'श्री डेयरी',
   demo_badge: 'डेमो मोड: नकली डेटा',

@@ -10,7 +10,7 @@ import { useCustomer } from '../../../src/hooks/useCustomers';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useSettings } from '../../../src/hooks/useSettings';
 import { formatDate, today } from '../../../src/domain/dates';
-import { formatINR, toPaise } from '../../../src/domain/money';
+import { formatINR, multiplyPaise, toPaise } from '../../../src/domain/money';
 import { NotDeliveredReason, OrderItem } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
 
@@ -48,7 +48,7 @@ export default function AgentOrderDetailScreen() {
       prev.map((it) => {
         if (it.productId !== productId) return it;
         const newQty = Math.max(0, it.quantity + delta);
-        return { ...it, quantity: Number(newQty.toFixed(1)) };
+        return { ...it, quantity: Number(newQty.toFixed(3)) };
       }),
     );
   }
@@ -210,7 +210,7 @@ export default function AgentOrderDetailScreen() {
           {items.map((item) => {
             const p = productMap.get(item.productId);
             const name = language === 'hi' ? p?.nameHi : p?.nameEn;
-            const lineTotal = item.unitPricePaise * item.quantity;
+            const lineTotal = multiplyPaise(item.unitPricePaise, item.quantity);
 
             return (
               <View key={item.productId} style={styles.itemRow}>

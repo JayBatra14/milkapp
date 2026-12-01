@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { billRepo, demoRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo } from '../../src/data';
-import { endOfMonth, prevMonthStart, today } from '../../src/domain/dates';
+import { billRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { addDays, endOfMonth, prevMonthStart, today } from '../../src/domain/dates';
+import { matchesCustomerSearch, summarizeDeliveries } from '../../src/domain/deliveries';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
@@ -18,6 +19,58 @@ test('the owner and agent can retrieve assigned deliveries across a month', asyn
   expect(history.length).toBeGreaterThan(0);
   expect(history.every((order) => order.agentId === 'agent-1' && order.date.startsWith(lastMonth.slice(0, 7)))).toBe(true);
   expect(history.some((order) => order.status === 'delivered')).toBe(true);
+});
+
+test('an extra order stays separate, appears in pending quantities, and bills at its snapshot price once delivered', async () => {
+  const date = today();
+  const before = await orderRepo.getByAgent('agent-1', date);
+  const original = before.find((order) => order.customerId === 'cust-1' && order.shift === 'morning')!;
+  const customer = (await customerRepo.getById(original.customerId))!;
+  expect(matchesCustomerSearch(customer, '  SHARMA  ')).toBe(true);
+  expect(matchesCustomerSearch(customer, '98000 00001')).toBe(true);
+  expect(matchesCustomerSearch(customer, '98000 00002')).toBe(false);
+
+  const price = (await productRepo.getCurrentPrice('prod-4', date))!;
+  const quantity = 0.125;
+  const extra = await orderRepo.create({
+    customerId: original.customerId,
+    agentId: original.agentId,
+    date,
+    shift: original.shift,
+    status: 'pending',
+    items: [{ productId: price.productId, quantity, unitPricePaise: price.pricePaise }],
+  });
+  const baseline = summarizeDeliveries(before);
+  const after = await orderRepo.getByAgent(original.agentId, date);
+  const pending = summarizeDeliveries(after);
+  expect(after).toEqual(expect.arrayContaining([original, extra]));
+  expect(extra.id).not.toBe(original.id);
+  expect(pending.counts.pending).toBe(baseline.counts.pending + 1);
+  expect(pending.quantities.get(price.productId)?.pending).toBe((baseline.quantities.get(price.productId)?.pending ?? 0) + quantity);
+  expect(pending.deliveredTotalPaise).toBe(baseline.deliveredTotalPaise);
+
+  const bill = await billRepo.issueForMonth(original.customerId, date);
+  await productRepo.setPrice(price.productId, price.pricePaise + 1000, date);
+  await orderRepo.update(extra.id, { status: 'delivered' });
+  const delivered = summarizeDeliveries(await orderRepo.getByAgent(original.agentId, date));
+  const amountPaise = Math.round(price.pricePaise * quantity);
+  expect(delivered.counts.delivered).toBe(baseline.counts.delivered + 1);
+  expect(delivered.quantities.get(price.productId)?.delivered).toBe((baseline.quantities.get(price.productId)?.delivered ?? 0) + quantity);
+  expect(delivered.deliveredTotalPaise).toBe(baseline.deliveredTotalPaise + amountPaise);
+  expect(await billRepo.getById(bill.id)).toMatchObject({ subtotalPaise: bill.subtotalPaise + amountPaise });
+});
+
+test('a customer vacation is saved and suppresses scheduled orders during the selected dates', async () => {
+  const date = today();
+  const startDate = addDays(date, 1);
+  const endDate = addDays(date, 2);
+  const holiday = await holidayRepo.create({ customerId: 'cust-1', startDate, endDate, note: 'Vacation' });
+
+  expect(await holidayRepo.getByCustomer('cust-1')).toContainEqual(holiday);
+  for (const day of [startDate, endDate, addDays(endDate, 1)]) await demoRepo.generateOrders(day);
+  const orders = await orderRepo.getByCustomer('cust-1', startDate, addDays(endDate, 1));
+  expect(orders.length).toBeGreaterThan(0);
+  expect(orders.every((order) => order.date > endDate)).toBe(true);
 });
 
 test('approving leave moves existing pending orders and preserves completed deliveries', async () => {
