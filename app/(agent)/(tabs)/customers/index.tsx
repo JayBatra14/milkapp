@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActionIcon, IconButton } from '../../../../src/components/ActionIcon';
 import { useCustomers } from '../../../../src/hooks/useCustomers';
 import { useTranslation } from '../../../../src/i18n';
 import { openDialer } from '../../../../src/utils/whatsapp';
@@ -36,17 +37,17 @@ export default function AgentCustomersScreen() {
                 onPress={() => router.push({ pathname: '/(agent)/customers/[customerId]', params: { customerId: customer.id } })}
               >
                 <Text style={styles.name}>{customer.name}</Text>
-                <Text style={styles.secondary}>{customer.address}{customer.landmark ? ` · ${customer.landmark}` : ''}</Text>
+                <View style={styles.address}>
+                  <ActionIcon name="pin" size={16} color="#64748B" />
+                  <Text style={[styles.secondary, styles.addressText]}>{customer.address}{customer.landmark ? ` · ${customer.landmark}` : ''}</Text>
+                </View>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${t('call_customer')} ${customer.name}`}
+              <IconButton
+                name="phone"
+                label={`${t('call_customer')} ${customer.name}`}
                 disabled={!customer.phone}
-                style={[styles.call, !customer.phone && styles.disabled]}
                 onPress={() => openDialer(customer.phone)}
-              >
-                <Text style={styles.callText}>{t('call_customer')}</Text>
-              </Pressable>
+              />
             </View>
           )}
         />
@@ -60,12 +61,11 @@ const styles = StyleSheet.create({
   header: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   title: { color: '#0F172A', fontSize: 24, fontWeight: '800' },
   list: { padding: 16, gap: 10 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff' },
-  customer: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff' },
+  customer: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 6 },
   name: { color: '#0F172A', fontSize: 16, fontWeight: '700' },
+  address: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
+  addressText: { flex: 1, lineHeight: 19 },
   secondary: { color: '#475569', fontSize: 14 },
-  call: { minHeight: 44, minWidth: 60, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: '#EFF6FF', borderRadius: 8 },
-  callText: { color: '#1D4ED8', fontWeight: '700' },
-  disabled: { opacity: 0.5 },
   message: { margin: 20, alignItems: 'center', textAlign: 'center' },
 });

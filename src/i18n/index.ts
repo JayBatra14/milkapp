@@ -1,6 +1,7 @@
 import { en, TranslationKeys } from './en';
 import { hi } from './hi';
-import { useUIStore } from '../store/uiStore';
+import { useAuthStore } from '../store/authStore';
+import { useAgentLanguageStore, useUIStore } from '../store/uiStore';
 
 type InterpolationValues = Record<string, string | number>;
 
@@ -10,7 +11,10 @@ function interpolate(str: string, values?: InterpolationValues): string {
 }
 
 export function useTranslation() {
-  const language = useUIStore((s) => s.language);
+  const agentUserId = useAuthStore((s) => s.user?.role === 'agent' ? s.user.id : undefined);
+  const shopLanguage = useUIStore((s) => s.language);
+  const agentLanguage = useAgentLanguageStore((s) => agentUserId ? s.preferences[agentUserId] : undefined);
+  const language = agentLanguage ?? shopLanguage;
   const dict = language === 'hi' ? hi : en;
 
   function t(key: TranslationKeys, values?: InterpolationValues): string {

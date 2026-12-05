@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { ActionIcon, IconButton } from '../../../../src/components/ActionIcon';
 import { AddProductsSheet, AddVacationSheet, DeliverySheet } from '../../../../src/components/DeliverySheets';
 import { formatDate, today } from '../../../../src/domain/dates';
 import { matchesCustomerSearch, orderTotalPaise, summarizeDeliveries } from '../../../../src/domain/deliveries';
@@ -93,7 +94,14 @@ export default function AgentTodayScreen() {
             <View style={styles.cardHeader}>
               <View style={styles.customer}>
                 <Text style={styles.customerName}>{customer?.name ?? t('customer_name')}</Text>
-                <Text style={styles.address}>📍 {customer?.address}{customer?.landmark ? ` (${customer.landmark})` : ''}</Text>
+                {customer?.address ? (
+                  <View style={styles.addressRow}>
+                    <ActionIcon name="pin" size={14} color="#64748B" />
+                    <Text style={[styles.customer, styles.addressText]}>
+                      {customer.address}{customer.landmark ? ` (${customer.landmark})` : ''}
+                    </Text>
+                  </View>
+                ) : null}
                 <Text style={styles.address}>{t(`shift_${order.shift}`)}{onVacation ? ` · ${t('on_vacation')}` : ''}</Text>
               </View>
               <View style={[styles.badge, { backgroundColor: badge.backgroundColor }]}>
@@ -125,37 +133,12 @@ export default function AgentTodayScreen() {
           </TouchableOpacity>
 
           {customer && (
-            <>
-              <View style={styles.cardActions}>
-                <TouchableOpacity accessibilityRole="button" style={styles.actionBtn} onPress={() => {
-                  if (customer.phone) void openDialer(customer.phone);
-                }}>
-                  <Text style={styles.actionText}>📞 {t('call_customer')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn, styles.mapBtn]} onPress={() => {
-                  if (customer.address) void openMapAddress(customer.address, customer.landmark);
-                }}>
-                  <Text style={styles.actionText}>🗺️ {t('open_maps')}</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.cardActions}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[styles.actionBtn, styles.secondaryBtn, (onVacation || customer.status === 'stopped') && styles.disabled]}
-                  disabled={onVacation || customer.status === 'stopped'}
-                  onPress={() => setSheet({ type: 'add', customer, order })}
-                >
-                  <Text style={styles.actionText}>{t('add_extra_products')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[styles.actionBtn, styles.secondaryBtn]}
-                  onPress={() => setSheet({ type: 'vacation', customer })}
-                >
-                  <Text style={styles.actionText}>{t('add_vacation')}</Text>
-                </TouchableOpacity>
-              </View>
-            </>
+            <View style={styles.cardActions}>
+              <IconButton name="phone" label={t('call_customer')} disabled={!customer.phone} onPress={() => openDialer(customer.phone)} />
+              <IconButton name="pin" label={t('open_maps')} disabled={!customer.address} onPress={() => openMapAddress(customer.address, customer.landmark)} />
+              <IconButton name="vacation" label={t('add_vacation')} onPress={() => setSheet({ type: 'vacation', customer })} />
+              <IconButton name="add" label={t('add_extra_products')} prominent disabled={onVacation || customer.status === 'stopped'} onPress={() => setSheet({ type: 'add', customer, order })} />
+            </View>
           )}
         </View>
       </View>
@@ -178,6 +161,7 @@ export default function AgentTodayScreen() {
           >
             <Text style={styles.actionText}>{t('delivery_products', { count: quantities.size })} ›</Text>
           </TouchableOpacity>
+          <IconButton name="profile" label={t('profile')} onPress={() => router.push('/(agent)/profile')} />
         </View>
         <TextInput
           accessibilityLabel={t('search_deliveries')}
@@ -327,6 +311,8 @@ const styles = StyleSheet.create({
   customer: { flex: 1 },
   customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   address: { fontSize: 13, color: '#475569', marginTop: 3 },
+  addressRow: { flexDirection: 'row', gap: 4, alignItems: 'flex-start', marginTop: 4 },
+  addressText: { fontSize: 13, color: '#475569' },
   badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20 },
   badgeText: { fontSize: 12, fontWeight: '700' },
   itemsBox: { gap: 5, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
@@ -334,10 +320,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   amount: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   cash: { fontSize: 13, color: '#047857', fontWeight: '600' },
-  cardActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  actionBtn: { flex: 1, minHeight: 40, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 8, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#BFDBFE' },
-  mapBtn: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
-  secondaryBtn: { backgroundColor: '#fff', borderColor: '#CBD5E1' },
+  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, marginTop: 5 },
   actionText: { fontSize: 13, fontWeight: '700', color: '#1E40AF', textAlign: 'center' },
   disabled: { opacity: 0.5 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
