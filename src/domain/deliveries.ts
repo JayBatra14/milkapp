@@ -1,5 +1,6 @@
+import { endOfMonth, isBetween, startOfMonth } from './dates';
 import { multiplyPaise } from './money';
-import { Customer, Order, OrderItem } from './types';
+import { Customer, DateString, Order, OrderItem, Product } from './types';
 
 export function orderTotalPaise(items: readonly OrderItem[]): number {
   return items.reduce((total, item) => total + multiplyPaise(item.unitPricePaise, item.quantity), 0);
@@ -35,4 +36,17 @@ export function matchesCustomerSearch(customer: Customer | undefined, search: st
 
   const phoneTerm = term.replace(/[\s()+.-]/g, '');
   return /^\d+$/.test(phoneTerm) && customer.phone.replace(/\D/g, '').includes(phoneTerm);
+}
+
+export function summarizeCustomerMonth(orders: readonly Order[], products: readonly Product[], date: DateString) {
+  const start = startOfMonth(date);
+  const end = endOfMonth(date);
+  const { counts, quantities, deliveredTotalPaise } = summarizeDeliveries(
+    orders.filter((order) => isBetween(order.date, start, end)),
+  );
+  const litres = products.reduce((total, product) => product.unit === 'litre'
+    ? total + (quantities.get(product.id)?.delivered ?? 0)
+    : total, 0);
+
+  return { start, end, deliveredCount: counts.delivered, litres, deliveredTotalPaise };
 }

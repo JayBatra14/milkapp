@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { billRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
-import { addDays, endOfMonth, prevMonthStart, today } from '../../src/domain/dates';
-import { matchesCustomerSearch, summarizeDeliveries } from '../../src/domain/deliveries';
+import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
+import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
@@ -19,6 +19,33 @@ test('the owner and agent can retrieve assigned deliveries across a month', asyn
   expect(history.length).toBeGreaterThan(0);
   expect(history.every((order) => order.agentId === 'agent-1' && order.date.startsWith(lastMonth.slice(0, 7)))).toBe(true);
   expect(history.some((order) => order.status === 'delivered')).toBe(true);
+});
+
+test('customer history spans months while the summary counts completed orders and litre quantities for the current month', async () => {
+  const date = today();
+  const customerId = 'cust-1';
+  const [products, history] = await Promise.all([productRepo.getAll(), orderRepo.getByCustomer(customerId)]);
+  const previousOrders = history.filter((order) => order.date < startOfMonth(date));
+  expect(previousOrders.some((order) => order.status === 'delivered')).toBe(true);
+  expect(history.every((order) => order.customerId === customerId)).toBe(true);
+  expect(summarizeCustomerMonth(previousOrders, products, date)).toMatchObject({
+    deliveredCount: 0, litres: 0, deliveredTotalPaise: 0,
+  });
+  const before = summarizeCustomerMonth(history, products, date);
+  const items = [
+    { productId: 'prod-1', quantity: 0.75, unitPricePaise: 6500 },
+    { productId: 'prod-4', quantity: 0.5, unitPricePaise: 35000 },
+  ];
+  const extra = await orderRepo.create({ customerId, agentId: 'agent-1', date, shift: 'evening', status: 'pending', items });
+  expect(summarizeCustomerMonth(await orderRepo.getByCustomer(customerId), products, date)).toEqual(before);
+
+  await orderRepo.update(extra.id, { status: 'delivered' });
+  expect(summarizeCustomerMonth(await orderRepo.getByCustomer(customerId), products, date)).toEqual({
+    ...before,
+    deliveredCount: before.deliveredCount + 1,
+    litres: before.litres + 0.75,
+    deliveredTotalPaise: before.deliveredTotalPaise + 22375,
+  });
 });
 
 test('an extra order stays separate, appears in pending quantities, and bills at its snapshot price once delivered', async () => {

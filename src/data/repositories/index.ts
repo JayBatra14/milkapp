@@ -80,7 +80,7 @@ export interface OrderRepo {
   getByDate(date: DateString): Promise<Order[]>;
   getByAgent(agentId: string, date: DateString): Promise<Order[]>;
   getByAgentInRange(agentId: string, start: DateString, end: DateString): Promise<Order[]>;
-  getByCustomer(customerId: string, start: DateString, end: DateString): Promise<Order[]>;
+  getByCustomer(customerId: string, start?: DateString, end?: DateString): Promise<Order[]>;
   getById(id: string): Promise<Order | null>;
   create(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>): Promise<Order>;
   update(id: string, patch: Partial<Order>): Promise<Order>;

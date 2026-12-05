@@ -29,11 +29,12 @@ export class MockOrderRepo implements OrderRepo {
     )));
   }
 
-  async getByCustomer(customerId: string, start: DateString, end: DateString): Promise<Order[]> {
+  async getByCustomer(customerId: string, start?: DateString, end?: DateString): Promise<Order[]> {
     await delay();
     const s = await getState();
     return JSON.parse(
-      JSON.stringify(s.orders.filter((o) => o.customerId === customerId && o.date >= start && o.date <= end)),
+      JSON.stringify(s.orders.filter((o) => o.customerId === customerId &&
+        (!start || o.date >= start) && (!end || o.date <= end))),
     );
   }
 

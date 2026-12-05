@@ -43,7 +43,7 @@ export function useOrdersByAgentInRange(agentId: string, start: DateString, end:
   });
 }
 
-export function useOrdersByCustomer(customerId: string, start: DateString, end: DateString) {
+export function useOrdersByCustomer(customerId: string, start?: DateString, end?: DateString) {
   const qc = useQueryClient();
   useEffect(() => {
     return subscribeToChanges('orders:changed', () => qc.invalidateQueries({ queryKey: ['orders', 'customer', customerId, start, end] }));
