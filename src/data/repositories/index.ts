@@ -20,6 +20,7 @@ export interface AgentRepo {
   create(data: Omit<Agent, 'id' | 'createdAt'>): Promise<Agent>;
   update(id: string, patch: Partial<Agent>): Promise<Agent>;
   deactivate(id: string): Promise<Agent>;
+  delete(id: string, replacementId?: string): Promise<void>;
 }
 
 // ─── Customer ──────────────────────────────────────────────────────────────
@@ -41,8 +42,9 @@ export interface ProductRepo {
   getPrices(productId: string): Promise<ProductPrice[]>;
   getCurrentPrice(productId: string, date: DateString): Promise<ProductPrice | null>;
   getAllCurrentPrices(date: DateString): Promise<ProductPrice[]>;
-  create(data: Omit<Product, 'id'>): Promise<Product>;
-  update(id: string, patch: Partial<Product>): Promise<Product>;
+  create(data: Omit<Product, 'id'>, price?: Pick<ProductPrice, 'pricePaise' | 'effectiveFrom'>): Promise<Product>;
+  update(id: string, patch: Partial<Product>, price?: Pick<ProductPrice, 'pricePaise' | 'effectiveFrom'>): Promise<Product>;
+  delete(id: string): Promise<void>;
   setPrice(productId: string, pricePaise: number, effectiveFrom: DateString): Promise<ProductPrice>;
 }
 

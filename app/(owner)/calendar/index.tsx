@@ -33,6 +33,7 @@ export default function OwnerCalendarScreen() {
   const { data: customers = [] } = useCustomers();
   const { data: agents = [] } = useAgents();
   const { data: products = [] } = useProducts();
+  const selectableProducts = products.filter((product) => !product.isArchived);
   const selectedCustomerId = customerId || customers[0]?.id || '';
   const selectedAgentId = agentId || agents[0]?.id || '';
   const { data: datePrices = [], isLoading: pricesLoading } = useCurrentPrices(selectedDate);
@@ -50,7 +51,7 @@ export default function OwnerCalendarScreen() {
   const [orderQty, setOrderQty] = useState('1');
   const [orderShift, setOrderShift] = useState<Shift>('morning');
   const [orderStatus, setOrderStatus] = useState<DeliveryStatus>('delivered');
-  const [orderProductId, setOrderProductId] = useState(products[0]?.id ?? 'prod-1');
+  const [orderProductId, setOrderProductId] = useState(selectableProducts[0]?.id ?? '');
 
   const customerMap = new Map(customers.map((c) => [c.id, c]));
   const productMap = new Map(products.map((p) => [p.id, p]));
@@ -104,7 +105,7 @@ export default function OwnerCalendarScreen() {
     setOrderQty('1');
     setOrderShift('morning');
     setOrderStatus('delivered');
-    setOrderProductId(products[0]?.id ?? 'prod-1');
+    setOrderProductId(selectableProducts[0]?.id ?? '');
     setEditModalVisible(true);
   }
 
@@ -114,7 +115,7 @@ export default function OwnerCalendarScreen() {
     setOrderQty(item ? item.quantity.toString() : '1');
     setOrderShift(order.shift);
     setOrderStatus(order.status);
-    setOrderProductId(item ? item.productId : products[0]?.id ?? 'prod-1');
+    setOrderProductId(item ? item.productId : selectableProducts[0]?.id ?? '');
     setEditModalVisible(true);
   }
 
@@ -326,7 +327,7 @@ export default function OwnerCalendarScreen() {
 
             <Text style={styles.label}>Product:</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginVertical: 4 }}>
-              {products.map((p) => (
+              {products.filter((product) => !product.isArchived || editingOrder?.items.some((item) => item.productId === product.id)).map((p) => (
                 <TouchableOpacity
                   key={p.id}
                   style={[styles.chip, orderProductId === p.id && styles.chipActive]}

@@ -20,10 +20,13 @@ export class MockAuthRepo implements AuthRepo {
 
   async login(userId: string): Promise<{ user: User }> {
     await delay();
-    const s = await getState();
-    const user = s.users.find((u) => u.id === userId);
-    if (!user) throw new Error(`User ${userId} not found`);
-    await setState((prev) => ({ ...prev, currentUserId: userId }));
+    let user!: User;
+    await setState((prev) => {
+      const account = prev.users.find((entry) => entry.id === userId);
+      if (!account) throw new Error(`User ${userId} not found`);
+      user = account;
+      return { ...prev, currentUserId: userId };
+    });
     return { user: JSON.parse(JSON.stringify(user)) };
   }
 

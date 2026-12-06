@@ -49,7 +49,7 @@ export function useProductPrices(productId: string) {
 export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: Omit<Product, 'id'>) => productRepo.create(data),
+    mutationFn: ({ data, price }: { data: Omit<Product, 'id'>; price?: Parameters<typeof productRepo.create>[1] }) => productRepo.create(data, price),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
   });
 }
@@ -57,7 +57,15 @@ export function useCreateProduct() {
 export function useUpdateProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: Partial<Product> }) => productRepo.update(id, patch),
+    mutationFn: ({ id, patch, price }: { id: string; patch: Partial<Product>; price?: Parameters<typeof productRepo.update>[2] }) => productRepo.update(id, patch, price),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
+  });
+}
+
+export function useDeleteProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => productRepo.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
   });
 }

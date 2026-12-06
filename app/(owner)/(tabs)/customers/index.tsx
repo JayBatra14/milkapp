@@ -40,6 +40,7 @@ export default function OwnerCustomersScreen() {
   const [selectedCustomerIds, setSelectedCustomerIds] = useState<string[]>([]);
   const [bulkTargetAgentId, setBulkTargetAgentId] = useState(agents[0]?.id ?? 'agent-1');
 
+  const assignableAgents = agents.filter((agent) => !agent.isArchived);
   const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
 
   const filteredCustomers = useMemo(() => {
@@ -55,6 +56,10 @@ export default function OwnerCustomersScreen() {
   function handleCreateCustomer() {
     if (!name.trim() || !phone.trim() || !address.trim()) {
       Alert.alert('Required', 'Please fill name, phone and address.');
+      return;
+    }
+    if (!assignableAgents.some((agent) => agent.id === assignedAgentId)) {
+      Alert.alert(t('error'), t('select_agent'));
       return;
     }
     const obPaise = openingBalanceRupees ? Math.round(parseFloat(openingBalanceRupees) * 100) : 0;
@@ -78,6 +83,7 @@ export default function OwnerCustomersScreen() {
           setLandmark('');
           setOpeningBalanceRupees('');
         },
+        onError: (error) => Alert.alert(t('error'), error.message),
       },
     );
   }
@@ -98,6 +104,10 @@ export default function OwnerCustomersScreen() {
       Alert.alert('Select Customers', 'Please select at least one customer.');
       return;
     }
+    if (!assignableAgents.some((agent) => agent.id === bulkTargetAgentId)) {
+      Alert.alert(t('error'), t('select_agent'));
+      return;
+    }
     bulkAssignAgent(
       { customerIds: selectedCustomerIds, agentId: bulkTargetAgentId },
       {
@@ -106,6 +116,7 @@ export default function OwnerCustomersScreen() {
           setSelectedCustomerIds([]);
           Alert.alert('Updated', `Assigned ${selectedCustomerIds.length} customer(s) to ${agentMap.get(bulkTargetAgentId)?.name}`);
         },
+        onError: (error) => Alert.alert(t('error'), error.message),
       },
     );
   }
@@ -125,10 +136,10 @@ export default function OwnerCustomersScreen() {
           <Text style={styles.subtitle}>{customers.length} total customers</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={styles.bulkBtn} onPress={() => setBulkModalVisible(true)}>
+          <TouchableOpacity style={styles.bulkBtn} onPress={() => { setBulkTargetAgentId(assignableAgents[0]?.id ?? ''); setBulkModalVisible(true); }}>
             <Text style={styles.bulkBtnText}>Assign</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.addBtn} onPress={() => setAddModalVisible(true)}>
+          <TouchableOpacity style={styles.addBtn} onPress={() => { setAssignedAgentId(assignableAgents[0]?.id ?? ''); setAddModalVisible(true); }}>
             <Text style={styles.addBtnText}>+ {t('add')}</Text>
           </TouchableOpacity>
         </View>
@@ -166,7 +177,7 @@ export default function OwnerCustomersScreen() {
               Stopped ({customers.filter((c) => c.status === 'stopped').length})
             </Text>
           </TouchableOpacity>
-          {agents.map((ag) => (
+          {assignableAgents.map((ag) => (
             <TouchableOpacity
               key={ag.id}
               style={[styles.filterChip, selectedAgentFilter === ag.id && styles.filterChipActive]}
@@ -265,7 +276,7 @@ export default function OwnerCustomersScreen() {
 
             <Text style={styles.label}>{t('customer_agent')}</Text>
             <View style={styles.agentSelector}>
-              {agents.map((a) => (
+              {assignableAgents.map((a) => (
                 <TouchableOpacity
                   key={a.id}
                   style={[styles.agentOption, assignedAgentId === a.id && styles.agentOptionActive]}
@@ -300,7 +311,7 @@ export default function OwnerCustomersScreen() {
             <Text style={styles.modalTitle}>Bulk Assign Customers to Agent</Text>
             <Text style={styles.label}>Select Target Agent:</Text>
             <View style={styles.agentSelector}>
-              {agents.map((a) => (
+              {assignableAgents.map((a) => (
                 <TouchableOpacity
                   key={a.id}
                   style={[styles.agentOption, bulkTargetAgentId === a.id && styles.agentOptionActive]}

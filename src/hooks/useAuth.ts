@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { authRepo } from '../data/index';
+import { authRepo, subscribeToChanges } from '../data/index';
 import { useAuthStore } from '../store/authStore';
 import { useEffect } from 'react';
 
@@ -24,6 +24,8 @@ export function useCurrentSession() {
 }
 
 export function useUsers() {
+  const qc = useQueryClient();
+  useEffect(() => subscribeToChanges('agents:changed', () => qc.invalidateQueries({ queryKey: ['users'] })), [qc]);
   return useQuery({
     queryKey: ['users'],
     queryFn: () => authRepo.getUsers(),

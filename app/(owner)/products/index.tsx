@@ -1,148 +1,124 @@
-import React, { useState } from 'react';
-import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  Modal, TextInput, Alert, ActivityIndicator,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useProducts, useCurrentPrices, useCreateProduct, useUpdateProduct, useSetProductPrice } from '../../../src/hooks/useProducts';
+import { DeliverySheet } from '../../../src/components/DeliverySheets';
+import { useProducts, useCurrentPrices, useCreateProduct, useUpdateProduct, useDeleteProduct } from '../../../src/hooks/useProducts';
 import { Product, ProductUnit } from '../../../src/domain/types';
 import { formatINR, toPaise } from '../../../src/domain/money';
 import { today } from '../../../src/domain/dates';
 import { useTranslation } from '../../../src/i18n';
 
+const units: ProductUnit[] = ['litre', 'kg', 'packet', 'piece'];
+
 export default function OwnerProductsScreen() {
   const { t, language } = useTranslation();
-  const { data: products = [], isLoading } = useProducts();
-  const { data: currentPrices = [] } = useCurrentPrices();
-  const { mutate: createProduct, isPending: creating } = useCreateProduct();
-  const { mutate: updateProduct } = useUpdateProduct();
-  const { mutate: setPrice, isPending: settingPrice } = useSetProductPrice();
-
-  // Add Product modal
-  const [addModalVisible, setAddModalVisible] = useState(false);
+  const products = useProducts();
+  const prices = useCurrentPrices();
+  const create = useCreateProduct();
+  const update = useUpdateProduct();
+  const remove = useDeleteProduct();
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [nameEn, setNameEn] = useState('');
   const [nameHi, setNameHi] = useState('');
   const [unit, setUnit] = useState<ProductUnit>('litre');
-  const [initialPriceRupees, setInitialPriceRupees] = useState('');
+  const [priceRupees, setPriceRupees] = useState('');
+  const originalPrice = useRef<number | undefined>(undefined);
+  const priceMap = new Map(prices.data?.map((price) => [price.productId, price.pricePaise]));
+  const term = search.trim().toLowerCase();
+  const visible = (products.data ?? []).filter((product) => !product.isArchived &&
+    (product.nameEn.toLowerCase().includes(term) || product.nameHi.toLowerCase().includes(term)));
+  const saving = create.isPending || update.isPending;
 
-  // Edit Price modal
-  const [priceModalVisible, setPriceModalVisible] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [newPriceRupees, setNewPriceRupees] = useState('');
+  function showEditor(product: Product | 'new') {
+    const current = product === 'new' ? undefined : priceMap.get(product.id);
+    originalPrice.current = current;
+    setNameEn(product === 'new' ? '' : product.nameEn);
+    setNameHi(product === 'new' ? '' : product.nameHi);
+    setUnit(product === 'new' ? 'litre' : product.unit);
+    setPriceRupees(current === undefined ? '' : String(current / 100));
+    setEditing(product);
+  }
 
-  const priceMap = new Map(currentPrices.map((cp) => [cp.productId, cp.pricePaise]));
+  function handleError(error: Error) {
+    Alert.alert(t('error'), error.message);
+  }
 
-  function handleAddProduct() {
-    if (!nameEn.trim() || !nameHi.trim() || !initialPriceRupees) {
-      Alert.alert('Required', 'Please fill English name, Hindi name and initial price.');
+  function save() {
+    if (!editing || saving) return;
+    const enteredPrice = priceRupees.trim().replace(',', '.');
+    const pricePaise = toPaise(Number(enteredPrice));
+    if (!nameEn.trim() || !nameHi.trim() || !/^\d+(?:\.\d{1,2})?$/.test(enteredPrice) || !Number.isSafeInteger(pricePaise)) {
+      Alert.alert(t('error'), t('product_required'));
       return;
     }
-    createProduct(
-      {
-        nameEn: nameEn.trim(),
-        nameHi: nameHi.trim(),
-        unit,
-        isAvailable: true,
-      },
-      {
-        onSuccess: (newProd) => {
-          setPrice({
-            productId: newProd.id,
-            pricePaise: toPaise(parseFloat(initialPriceRupees)),
-            effectiveFrom: today(),
-          });
-          setAddModalVisible(false);
-          setNameEn('');
-          setNameHi('');
-          setInitialPriceRupees('');
-        },
-      },
-    );
+    const fields = { nameEn: nameEn.trim(), nameHi: nameHi.trim() };
+    const price = { pricePaise, effectiveFrom: today() };
+    const options = { onSuccess: () => setEditing(null), onError: handleError };
+    if (editing === 'new') create.mutate({ data: { ...fields, unit, isAvailable: true }, price }, options);
+    else update.mutate({ id: editing.id, patch: fields, price: pricePaise === originalPrice.current ? undefined : price }, options);
   }
 
-  function handleSaveNewPrice() {
-    if (!selectedProduct || !newPriceRupees) return;
-    setPrice(
-      {
-        productId: selectedProduct.id,
-        pricePaise: toPaise(parseFloat(newPriceRupees)),
-        effectiveFrom: today(),
-      },
-      {
-        onSuccess: () => {
-          setPriceModalVisible(false);
-          setSelectedProduct(null);
-          setNewPriceRupees('');
-          Alert.alert('Price Updated', 'New price takes effect from today. Past orders keep historical price.');
-        },
-      },
-    );
-  }
-
-  function toggleAvailability(p: Product) {
-    updateProduct({
-      id: p.id,
-      patch: { isAvailable: !p.isAvailable },
-    });
+  function deleteProduct(product: Product) {
+    Alert.alert(t('delete_product'), t('delete_product_confirm', { name: language === 'hi' ? product.nameHi : product.nameEn }), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('delete'), style: 'destructive', onPress: () => remove.mutate(product.id, { onError: handleError }) },
+    ]);
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Top Bar */}
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>
-          <Text style={styles.backBtnText}>← {t('back')}</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>{t('products_title')}</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setAddModalVisible(true)}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.backBtnText}>‹ {t('back')}</Text></Pressable>
+        <Text accessibilityRole="header" style={styles.title}>{t('products_title')}</Text>
+        <Pressable accessibilityRole="button" style={styles.addBtn} onPress={() => showEditor('new')}>
           <Text style={styles.addBtnText}>+ {t('add')}</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
+      <TextInput accessibilityLabel={t('search_products')} placeholder={t('search_products')} placeholderTextColor="#64748B"
+        style={[styles.input, styles.search]} autoCorrect={false} value={search} onChangeText={setSearch} returnKeyType="search" />
 
-      {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#2563EB" />
-        </View>
+      {products.isLoading || prices.isLoading ? (
+        <View style={styles.center}><ActivityIndicator size="large" color="#2563EB" /></View>
+      ) : (products.isError && !products.data) || (prices.isError && !prices.data) ? (
+        <Pressable style={styles.action} onPress={() => void Promise.all([products.refetch(), prices.refetch()])}>
+          <Text style={styles.empty}>{t('retry')}</Text>
+        </Pressable>
       ) : (
         <FlatList
-          data={products}
-          keyExtractor={(item) => item.id}
+          data={visible}
+          keyExtractor={(product) => product.id}
           contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={<Text style={styles.empty}>{t('no_matching_products')}</Text>}
           renderItem={({ item }) => {
-            const currentPricePaise = priceMap.get(item.id) ?? 0;
-            const displayName = language === 'hi' ? item.nameHi : item.nameEn;
-            const altName = language === 'hi' ? item.nameEn : item.nameHi;
-
+            const current = priceMap.get(item.id);
             return (
               <View style={[styles.card, !item.isAvailable && styles.cardUnavailable]}>
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.productName}>{displayName}</Text>
-                    <Text style={styles.altName}>{altName} • per {item.unit}</Text>
-                    <Text style={styles.price}>{formatINR(currentPricePaise)} / {item.unit}</Text>
+                    <Text style={styles.productName}>{language === 'hi' ? item.nameHi : item.nameEn}</Text>
+                    <Text style={styles.altName}>{language === 'hi' ? item.nameEn : item.nameHi}</Text>
+                    <Text style={styles.price}>{current === undefined ? t('price_unavailable') : `${formatINR(current)} / ${t(`unit_${item.unit}`)}`}</Text>
                   </View>
-                  <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                    <TouchableOpacity
-                      style={[styles.availBadge, { backgroundColor: item.isAvailable ? '#D1FAE5' : '#FEE2E2' }]}
-                      onPress={() => toggleAvailability(item)}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: item.isAvailable ? '#065F46' : '#991B1B' }}>
-                        {item.isAvailable ? 'IN STOCK' : 'OUT OF STOCK'}
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.changePriceBtn}
-                      onPress={() => {
-                        setSelectedProduct(item);
-                        setNewPriceRupees((currentPricePaise / 100).toString());
-                        setPriceModalVisible(true);
-                      }}
-                    >
-                      <Text style={styles.changePriceBtnText}>Update Price</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.availBadge, { backgroundColor: item.isAvailable ? '#D1FAE5' : '#FEE2E2', alignSelf: 'flex-start' }]}
+                    onPress={() => update.mutate({ id: item.id, patch: { isAvailable: !item.isAvailable } }, { onError: handleError })}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: item.isAvailable ? '#065F46' : '#991B1B' }}>
+                      {t(item.isAvailable ? 'product_available' : 'product_unavailable')}
+                    </Text>
+                  </Pressable>
+                </View>
+                <View style={styles.actions}>
+                  <Pressable accessibilityRole="button" style={styles.action} onPress={() => showEditor(item)}>
+                    <Text style={styles.changePriceBtnText}>{t('edit_product')}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" style={styles.action} disabled={remove.isPending} onPress={() => deleteProduct(item)}>
+                    <Text style={styles.danger}>{t('delete')}</Text>
+                  </Pressable>
                 </View>
               </View>
             );
@@ -150,80 +126,33 @@ export default function OwnerProductsScreen() {
         />
       )}
 
-      {/* Add Product Modal */}
-      <Modal visible={addModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>{t('add_product')}</Text>
-
-            <Text style={styles.label}>{t('product_name_en')}</Text>
-            <TextInput style={styles.input} placeholder="e.g. Buffalo Milk" value={nameEn} onChangeText={setNameEn} />
-
-            <Text style={styles.label}>{t('product_name_hi')}</Text>
-            <TextInput style={styles.input} placeholder="e.g. भैंस का दूध" value={nameHi} onChangeText={setNameHi} />
-
-            <Text style={styles.label}>{t('product_unit')}</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['litre', 'kg', 'packet', 'piece'] as ProductUnit[]).map((u) => (
-                <TouchableOpacity
-                  key={u}
-                  style={[styles.unitChip, unit === u && styles.unitChipActive]}
-                  onPress={() => setUnit(u)}
-                >
-                  <Text style={[styles.unitChipText, unit === u && styles.unitChipTextActive]}>{u}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.label}>{t('product_price')}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 70"
-              keyboardType="numeric"
-              value={initialPriceRupees}
-              onChangeText={setInitialPriceRupees}
-            />
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setAddModalVisible(false)}>
-                <Text style={{ fontWeight: '600', color: '#334155' }}>{t('cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleAddProduct} disabled={creating}>
-                {creating ? <ActivityIndicator color="#fff" /> : <Text style={{ fontWeight: '700', color: '#fff' }}>{t('save')}</Text>}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Update Price Modal */}
-      <Modal visible={priceModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Change Price: {selectedProduct?.nameEn}</Text>
-            <Text style={{ fontSize: 13, color: '#64748B', marginBottom: 12 }}>
-              Changes take effect from today. Past delivered orders retain historical prices.
-            </Text>
-
-            <Text style={styles.label}>New Price (Rs per {selectedProduct?.unit}):</Text>
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              value={newPriceRupees}
-              onChangeText={setNewPriceRupees}
-            />
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setPriceModalVisible(false)}>
-                <Text style={{ fontWeight: '600', color: '#334155' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleSaveNewPrice} disabled={settingPrice}>
-                {settingPrice ? <ActivityIndicator color="#fff" /> : <Text style={{ fontWeight: '700', color: '#fff' }}>Save Price</Text>}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {editing && (
+        <DeliverySheet title={t(editing === 'new' ? 'add_product' : 'edit_product')} onClose={() => { if (!saving) setEditing(null); }}>
+          <Text style={styles.label}>{t('product_name_en')}</Text>
+          <TextInput accessibilityLabel={t('product_name_en')} style={styles.input} value={nameEn} onChangeText={setNameEn} editable={!saving} />
+          <Text style={styles.label}>{t('product_name_hi')}</Text>
+          <TextInput accessibilityLabel={t('product_name_hi')} style={styles.input} value={nameHi} onChangeText={setNameHi} editable={!saving} />
+          {editing === 'new' && (
+            <>
+              <Text style={styles.label}>{t('product_unit')}</Text>
+              <View style={styles.unitRow}>
+                {units.map((value) => (
+                  <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: value === unit }}
+                    style={[styles.unitChip, value === unit && styles.selected]} disabled={saving} onPress={() => setUnit(value)}>
+                    <Text style={styles.label}>{t(`unit_${value}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+          <Text style={styles.label}>{t('product_price')}</Text>
+          <TextInput accessibilityLabel={t('product_price')} style={styles.input} keyboardType="decimal-pad"
+            value={priceRupees} onChangeText={setPriceRupees} editable={!saving} />
+          <Pressable accessibilityRole="button" style={[styles.save, saving && styles.disabled]} disabled={saving} onPress={save}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.addBtnText}>{t('save')}</Text>}
+          </Pressable>
+        </DeliverySheet>
+      )}
     </SafeAreaView>
   );
 }
@@ -250,20 +179,19 @@ const styles = StyleSheet.create({
   altName: { fontSize: 13, color: '#64748B', marginTop: 2 },
   price: { fontSize: 16, fontWeight: '800', color: '#2563EB', marginTop: 6 },
   availBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  changePriceBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE' },
   changePriceBtnText: { fontSize: 12, color: '#1E40AF', fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A', marginBottom: 14 },
-  label: { fontSize: 13, fontWeight: '600', color: '#475569', marginTop: 10, marginBottom: 4 },
-  input: {
-    borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
-    padding: 10, fontSize: 14, backgroundColor: '#F8FAFC',
-  },
-  unitChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1' },
-  unitChipActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  unitChipText: { fontSize: 13, color: '#475569' },
-  unitChipTextActive: { color: '#fff', fontWeight: '700' },
-  modalBtn: { flex: 1, paddingVertical: 14, borderRadius: 10, alignItems: 'center' },
+
+  search: { margin: 16, marginBottom: 0 },
+  empty: { color: '#475569', textAlign: 'center', padding: 16 },
+  actions: { flexDirection: 'row', gap: 12, flexWrap: 'wrap', marginTop: 6 },
+  action: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 6 },
+  danger: { color: '#B91C1C', fontWeight: '700' },
+  label: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  input: { minHeight: 44, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 9, padding: 10, color: '#0F172A' },
+  unitRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  unitChip: { minHeight: 40, justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 10 },
+  selected: { backgroundColor: '#DBEAFE', borderColor: '#2563EB' },
+  save: { minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2563EB', borderRadius: 9 },
+  disabled: { opacity: 0.5 },
 });

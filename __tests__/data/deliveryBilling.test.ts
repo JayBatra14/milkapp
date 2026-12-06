@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { billRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentRepo, authRepo, billRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
 
@@ -10,6 +10,48 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('deleting an agent transfers assignments and pending orders while retaining delivery history', async () => {
+  const date = today();
+  const [completed, pending] = await orderRepo.getByAgent('agent-1', date);
+  await orderRepo.update(completed.id, { status: 'delivered' });
+  await agentRepo.update('agent-1', { name: 'Updated agent', phone: '9000000101' });
+  expect((await authRepo.getUsers()).find((user) => user.agentId === 'agent-1')).toMatchObject({ name: 'Updated agent', phone: '9000000101' });
+
+  await expect(agentRepo.delete('agent-1')).rejects.toThrow('active replacement');
+  expect(await customerRepo.getById(pending.customerId)).toMatchObject({ agentId: 'agent-1' });
+  await agentRepo.delete('agent-1', 'agent-3');
+  expect(await customerRepo.getById(pending.customerId)).toMatchObject({ agentId: 'agent-3' });
+  expect(await orderRepo.getById(pending.id)).toMatchObject({ agentId: 'agent-3', status: 'pending' });
+  expect(await orderRepo.getById(completed.id)).toMatchObject({ agentId: 'agent-1', status: 'delivered' });
+  expect(await agentRepo.getById('agent-1')).toMatchObject({ isArchived: true, name: 'Updated agent' });
+  expect((await authRepo.getUsers()).some((user) => user.agentId === 'agent-1')).toBe(false);
+});
+
+test('product names and prices save together and deleting a product keeps existing orders and bill details', async () => {
+  const date = today();
+  const original = (await orderRepo.getByAgent('agent-1', date)).find((order) => order.customerId === 'cust-1' && order.shift === 'morning')!;
+  const previousPrice = await productRepo.getCurrentPrice('prod-1', date);
+  const price = { pricePaise: 7315, effectiveFrom: date };
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('Storage unavailable'));
+  await expect(productRepo.update('prod-1', { nameEn: 'Fresh Cow Milk' }, price)).rejects.toThrow('Storage unavailable');
+  expect(await productRepo.getById('prod-1')).toMatchObject({ nameEn: 'Cow Milk' });
+  expect(await productRepo.getCurrentPrice('prod-1', date)).toEqual(previousPrice);
+  await productRepo.update('prod-1', { nameEn: 'Fresh Cow Milk' }, price);
+  expect(await productRepo.getCurrentPrice('prod-1', date)).toMatchObject(price);
+  expect(await orderRepo.getById(original.id)).toEqual(original);
+  await orderRepo.update(original.id, { status: 'delivered' });
+  const bill = await billRepo.issueForMonth(original.customerId, date);
+
+  await productRepo.delete('prod-1');
+  expect(await productRepo.getById('prod-1')).toMatchObject({ nameEn: 'Fresh Cow Milk', isAvailable: false, isArchived: true });
+  expect(await billRepo.getById(bill.id)).toEqual(bill);
+  const tomorrow = addDays(date, 1);
+  await demoRepo.generateOrders(tomorrow);
+  const orders = await orderRepo.getByDate(tomorrow);
+  expect(orders.length).toBeGreaterThan(0);
+  expect(orders.flatMap((order) => order.items).some((item) => item.productId === 'prod-1')).toBe(false);
 });
 
 test('the owner and agent can retrieve assigned deliveries across a month', async () => {

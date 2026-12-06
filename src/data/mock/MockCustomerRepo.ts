@@ -26,7 +26,10 @@ export class MockCustomerRepo implements CustomerRepo {
   async create(data: Omit<Customer, 'id' | 'createdAt'>): Promise<Customer> {
     await delay();
     const customer: Customer = { ...data, id: genId('cust'), createdAt: today() };
-    await setState((prev) => ({ ...prev, customers: [...prev.customers, customer] }), 'customers:changed');
+    await setState((prev) => {
+      if (!prev.agents.some((agent) => agent.id === customer.agentId && !agent.isArchived)) throw new Error('Choose an available agent.');
+      return { ...prev, customers: [...prev.customers, customer] };
+    }, 'customers:changed');
     return JSON.parse(JSON.stringify(customer));
   }
 
@@ -57,6 +60,7 @@ export class MockCustomerRepo implements CustomerRepo {
     await delay();
     const updated: Customer[] = [];
     await setState((prev) => {
+      if (!prev.agents.some((agent) => agent.id === agentId && !agent.isArchived)) throw new Error('Choose an available agent.');
       const customers = prev.customers.map((c) => {
         if (!customerIds.includes(c.id)) return c;
         const u = { ...c, agentId };

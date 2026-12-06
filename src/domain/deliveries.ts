@@ -28,7 +28,7 @@ export function summarizeDeliveries(orders: readonly Order[]) {
   return { counts, quantities, deliveredTotalPaise };
 }
 
-export function matchesCustomerSearch(customer: Customer | undefined, search: string): boolean {
+export function matchesCustomerSearch(customer: Pick<Customer, 'name' | 'phone'> | undefined, search: string): boolean {
   const term = search.trim().toLowerCase();
   if (!term) return true;
   if (!customer) return false;

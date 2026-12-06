@@ -6,17 +6,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
 import { useLocalSearchParams, router } from 'expo-router';
-import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
+import { useCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
 import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../../../src/hooks/useHolidays';
-import { useBillsByCustomer, useCustomerBalance } from '../../../src/hooks/useBills';
-import { usePaymentsByCustomer } from '../../../src/hooks/usePayments';
+import { useCustomerBalance } from '../../../src/hooks/useBills';
+import { CustomerDetail } from '../../../src/components/CustomerDetail';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
 import { formatINR } from '../../../src/domain/money';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
-import { Shift, StandingOrderLine } from '../../../src/domain/types';
+import { Shift } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
 
 export default function CustomerDetailScreen() {
@@ -26,9 +26,7 @@ export default function CustomerDetailScreen() {
   const { data: customer, isLoading, isError, refetch } = useCustomer(customerId ?? '');
   const { data: standingOrders = [] } = useStandingOrdersByCustomer(customerId ?? '');
   const { data: holidays = [] } = useHolidaysByCustomer(customerId ?? '');
-  const { data: balancePaise = 0 } = useCustomerBalance(customerId ?? '');
-  const { data: bills = [] } = useBillsByCustomer(customerId ?? '');
-  const { data: payments = [] } = usePaymentsByCustomer(customerId ?? '');
+  const balance = useCustomerBalance(customerId ?? '');
   const { data: products = [] } = useProducts();
   const { data: agents = [] } = useAgents();
 
@@ -52,11 +50,12 @@ export default function CustomerDetailScreen() {
   const [holCalendarTarget, setHolCalendarTarget] = useState<'start' | 'end' | null>(null);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
+  const standingProducts = products.filter((product) => !product.isArchived);
   const agentMap = new Map(agents.map((a) => [a.id, a]));
 
   function handleAddStandingOrder() {
-    if (!soQty || parseFloat(soQty) <= 0) {
-      Alert.alert('Required', 'Please enter a valid quantity.');
+    if (!standingProducts.some((product) => product.id === soProduct) || !Number.isFinite(Number(soQty)) || Number(soQty) <= 0) {
+      Alert.alert('Required', 'Choose a product and enter a valid quantity.');
       return;
     }
     createStandingOrder(
@@ -74,6 +73,7 @@ export default function CustomerDetailScreen() {
           setSoQty('1');
           setSoWeekdays([]);
         },
+        onError: (error) => Alert.alert(t('error'), error.message),
       },
     );
   }
@@ -126,45 +126,30 @@ export default function CustomerDetailScreen() {
   const assignedAgent = agentMap.get(customer.agentId);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      {/* Top Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>
-          <Text style={styles.backBtnText}>← {t('back')}</Text>
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>{customer.name}</Text>
-        <TouchableOpacity onPress={() => openDialer(customer.phone)}>
-          <Text style={{ fontSize: 20 }}>📞</Text>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Profile Card */}
-        <View style={styles.card}>
-          <View style={styles.profileHeader}>
-            <View>
-              <Text style={styles.name}>{customer.name}</Text>
-              <Text style={styles.address}>📍 {customer.address}</Text>
-              {customer.landmark ? <Text style={styles.landmark}>Landmark: {customer.landmark}</Text> : null}
-              <Text style={styles.agentInfo}>🛵 Agent: {assignedAgent?.name ?? customer.agentId}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.balanceLabel}>{t('current_balance')}</Text>
-              <Text style={[styles.balanceAmount, { color: balancePaise > 0 ? '#DC2626' : '#059669' }]}>
-                {formatINR(balancePaise)}
-              </Text>
-              <Text style={styles.balanceSub}>
-                {balancePaise > 0 ? 'Customer Owes' : 'Advance Paid'}
-              </Text>
+    <>
+      <CustomerDetail
+        customerId={customer.id}
+        callCustomer={customer.phone ? () => openDialer(customer.phone) : undefined}
+        onOpenBill={(billId) => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId } })}
+        profileDetails={
+          <View style={styles.profileDetails}>
+            <Text style={styles.agentInfo}>
+              {t('customer_agent')} · {assignedAgent?.name ?? t(customer.agentId ? 'assigned_agent_unavailable' : 'agent_unassigned')}
+            </Text>
+            <View style={styles.balanceRow}>
+              <Text style={styles.itemTitle}>{t('current_balance')}</Text>
+              {balance.isLoading ? <ActivityIndicator size="small" color="#2563EB" /> : balance.data !== undefined ? (
+                <Text style={[styles.balanceAmount, { color: balance.data > 0 ? '#B91C1C' : '#047857' }]}>{formatINR(balance.data)}</Text>
+              ) : <Text onPress={() => void balance.refetch()} style={styles.agentInfo}>{t('retry')}</Text>}
             </View>
           </View>
-        </View>
-
+        }
+      >
         {/* Standing Orders Section */}
         <View style={styles.card}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>📦 {t('standing_orders')}</Text>
-            <TouchableOpacity style={styles.addMiniBtn} onPress={() => setSoModalVisible(true)}>
+            <TouchableOpacity style={styles.addMiniBtn} onPress={() => { setSoProduct(standingProducts[0]?.id ?? ''); setSoModalVisible(true); }}>
               <Text style={styles.addMiniBtnText}>+ Add</Text>
             </TouchableOpacity>
           </View>
@@ -230,43 +215,7 @@ export default function CustomerDetailScreen() {
           <Text style={styles.sectionTitle}>{t('calendar_title')} →</Text>
         </TouchableOpacity>
 
-        {/* Recent Bills */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>💰 Bills Issued ({bills.length})</Text>
-          {bills.map((b) => (
-            <TouchableOpacity
-              key={b.id}
-              style={styles.itemRow}
-              onPress={() => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: b.id } })}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemTitle}>
-                  {formatDate(b.periodStart)} - {formatDate(b.periodEnd)}
-                </Text>
-                <Text style={styles.itemMeta}>
-                  Subtotal: {formatINR(b.subtotalPaise)} • Due: {formatINR(b.totalDuePaise)}
-                </Text>
-              </View>
-              <Text style={{ color: '#2563EB', fontWeight: '700' }}>View →</Text>
-            </TouchableOpacity>
-          ))}
-          {bills.length === 0 ? <Text style={styles.emptyNote}>No bills generated yet.</Text> : null}
-        </View>
-
-        {/* Payments Ledger */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>💵 Payments Received ({payments.length})</Text>
-          {payments.map((p) => (
-            <View key={p.id} style={styles.itemRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemTitle}>{formatINR(p.amountPaise)} ({p.mode.toUpperCase()})</Text>
-                <Text style={styles.itemMeta}>{formatDate(p.date)} {p.note ? `• ${p.note}` : ''}</Text>
-              </View>
-            </View>
-          ))}
-          {payments.length === 0 ? <Text style={styles.emptyNote}>No payments recorded.</Text> : null}
-        </View>
-      </ScrollView>
+      </CustomerDetail>
 
       {/* Add Standing Order Modal */}
       <Modal visible={soModalVisible} transparent animationType="slide">
@@ -276,7 +225,7 @@ export default function CustomerDetailScreen() {
 
             <Text style={styles.label}>Product:</Text>
             <View style={styles.chipRow}>
-              {products.map((p) => (
+              {standingProducts.map((p) => (
                 <TouchableOpacity
                   key={p.id}
                   style={[styles.chip, soProduct === p.id && styles.chipActive]}
@@ -430,32 +379,19 @@ export default function CustomerDetailScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
-  topBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
-  },
-  backBtnText: { fontSize: 16, color: '#2563EB', fontWeight: '600' },
-  topTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
-  scroll: { padding: 16, gap: 14 },
   card: {
     backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
     borderWidth: 1, borderColor: '#E2E8F0',
   },
-  profileHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  name: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  address: { fontSize: 13, color: '#64748B', marginTop: 3 },
-  landmark: { fontSize: 12, color: '#94A3B8', marginTop: 1 },
-  agentInfo: { fontSize: 13, color: '#2563EB', fontWeight: '600', marginTop: 6 },
-  balanceLabel: { fontSize: 11, color: '#64748B', fontWeight: '600' },
-  balanceAmount: { fontSize: 18, fontWeight: '800', marginTop: 2 },
-  balanceSub: { fontSize: 10, color: '#94A3B8', marginTop: 1 },
+  profileDetails: { gap: 6 },
+  agentInfo: { fontSize: 13, color: '#1D4ED8', fontWeight: '600' },
+  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  balanceAmount: { fontSize: 16, fontWeight: '800' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
   addMiniBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },

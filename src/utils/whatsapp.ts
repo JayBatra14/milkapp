@@ -41,6 +41,10 @@ export function openDialer(phone: string): void {
 
 export function openMapAddress(address: string, landmark?: string): void {
   const query = landmark ? `${address}, ${landmark}, Agra, India` : `${address}, Agra, India`;
+  openMapSearch(query);
+}
+
+export function openMapSearch(query: string): void {
   const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
   Linking.openURL(url);
 }

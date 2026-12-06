@@ -33,10 +33,16 @@ export function resolvePrice(
   date: DateString,
   prices: ProductPrice[],
 ): number {
-  const applicable = prices
-    .filter((p) => p.productId === productId && p.effectiveFrom <= date)
-    .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1));
-  return applicable[0]?.pricePaise ?? 0;
+  return findEffectivePrice(productId, date, prices)?.pricePaise ?? 0;
+}
+
+export function findEffectivePrice(productId: string, date: DateString, prices: ProductPrice[]): ProductPrice | undefined {
+  let current: ProductPrice | undefined;
+  for (const price of prices) {
+    if (price.productId === productId && price.effectiveFrom <= date &&
+      (!current || price.effectiveFrom >= current.effectiveFrom)) current = price;
+  }
+  return current;
 }
 
 /** Resolve effective agent for customer; redirects to substitute if on approved leave */

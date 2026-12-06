@@ -47,3 +47,11 @@ export function useDeactivateAgent() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['agents'] }),
   });
 }
+
+export function useDeleteAgent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, replacementId }: { id: string; replacementId?: string }) => agentRepo.delete(id, replacementId),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['agents'] }), qc.invalidateQueries({ queryKey: ['customers'] })]),
+  });
+}

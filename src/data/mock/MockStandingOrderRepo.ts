@@ -18,7 +18,10 @@ export class MockStandingOrderRepo implements StandingOrderRepo {
   async create(data: Omit<StandingOrderLine, 'id'>): Promise<StandingOrderLine> {
     await delay();
     const so: StandingOrderLine = { ...data, id: genId('so') };
-    await setState((prev) => ({ ...prev, standingOrders: [...prev.standingOrders, so] }), 'customers:changed');
+    await setState((prev) => {
+      if (!prev.products.some((product) => product.id === so.productId && !product.isArchived)) throw new Error('Choose an available product.');
+      return { ...prev, standingOrders: [...prev.standingOrders, so] };
+    }, 'customers:changed');
     return JSON.parse(JSON.stringify(so));
   }
 

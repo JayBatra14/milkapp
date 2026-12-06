@@ -56,6 +56,7 @@ export interface Agent {
   phone: string;
   area: string;
   isActive: boolean;
+  isArchived?: boolean;
   createdAt: DateString;
 }
 
@@ -65,6 +66,7 @@ export interface Product {
   nameEn: string;
   unit: ProductUnit;
   isAvailable: boolean;
+  isArchived?: boolean;
 }
 
 /** Price is versioned by effectiveFrom date. Historical orders keep their snapshot unitPricePaise. */
