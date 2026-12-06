@@ -96,31 +96,38 @@ export default function OwnerAgentsScreen() {
           contentContainerStyle={styles.list}
           ListEmptyComponent={<Text style={styles.empty}>{t('no_matching_agents')}</Text>}
           renderItem={({ item }) => (
-            <View style={[styles.card, !item.isActive && styles.cardInactive]}>
+            <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <View style={styles.avatar}><Text style={styles.avatarText}>{item.name[0]}</Text></View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={styles.name}>{item.name}</Text>
+                <View style={styles.details}>
+                  <View style={styles.nameRow}>
+                    <Text style={[styles.name, styles.agentName]}>{item.name}</Text>
+                    <View style={styles.statusBadge}>
+                      <Text style={[styles.statusText, { color: item.isActive ? '#065F46' : '#991B1B' }]}>{t(item.isActive ? 'customer_active' : 'agent_inactive')}</Text>
+                    </View>
+                  </View>
                   <AddressLine address={item.area} />
                   <Text style={styles.phone}>{item.phone}</Text>
                 </View>
                 <IconButton name="pin" label={t('open_maps')} disabled={!item.area} onPress={() => openMapSearch(item.area)} />
               </View>
               <View style={styles.cardFooter}>
-                <Text style={styles.customersCount}>{t('assigned_customers', { count: customers.filter((customer) => customer.agentId === item.id).length })}</Text>
-                <View style={styles.statusBadge}>
-                  <Text style={[styles.statusText, { color: item.isActive ? '#065F46' : '#991B1B' }]}>{t(item.isActive ? 'customer_active' : 'agent_inactive')}</Text>
+                <Text style={[styles.customersCount, styles.footerText]}>{t('assigned_customers', { count: customers.filter((customer) => customer.agentId === item.id).length })}</Text>
+                <View style={styles.actions}>
+                  <IconButton name="edit" label={`${t('edit_agent')} · ${item.name}`} onPress={() => showEditor(item)} />
+                  {item.isActive && (
+                    <IconButton name="deactivate" tone="warning" label={`${t('deactivate_agent')} · ${item.name}`} onPress={() => handleDeactivate(item)} />
+                  )}
+                  <IconButton
+                    name="delete"
+                    tone="danger"
+                    label={`${t('delete_agent')} · ${item.name}`}
+                    onPress={() => {
+                      setReplacementId(undefined);
+                      setDeleting(item);
+                    }}
+                  />
                 </View>
-              </View>
-              <View style={styles.actions}>
-                <Pressable accessibilityRole="button" style={styles.action} onPress={() => showEditor(item)}><Text style={styles.actionText}>{t('edit')}</Text></Pressable>
-                {item.isActive && (
-                  <Pressable accessibilityRole="button" style={styles.action} onPress={() => handleDeactivate(item)}><Text style={styles.actionText}>{t('deactivate_agent')}</Text></Pressable>
-                )}
-                <Pressable accessibilityRole="button" style={styles.action} onPress={() => {
-                  setReplacementId(undefined);
-                  setDeleting(item);
-                }}><Text style={styles.danger}>{t('delete')}</Text></Pressable>
               </View>
             </View>
           )}
@@ -180,33 +187,35 @@ const styles = StyleSheet.create({
   addBtnText: { color: '#fff', fontWeight: '600', fontSize: 14 },
   list: { padding: 16, gap: 12 },
   card: {
-    backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
+    backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8,
     borderWidth: 1, borderColor: '#E2E8F0',
   },
-  cardInactive: { opacity: 0.6 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  details: { flex: 1, gap: 3 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   avatar: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: '#2563EB',
+    width: 36, height: 36, borderRadius: 18, backgroundColor: '#EFF6FF',
     justifyContent: 'center', alignItems: 'center',
   },
-  avatarText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  avatarText: { color: '#1D4ED8', fontSize: 16, fontWeight: '700' },
   name: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  phone: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  agentName: { flexShrink: 1 },
+  phone: { fontSize: 13, color: '#475569' },
   statusBadge: { backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statusText: { fontSize: 11, fontWeight: '700' },
   cardFooter: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F1F5F9',
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginTop: 8, paddingTop: 4, borderTopWidth: 1, borderTopColor: '#E2E8F0',
   },
+  footerText: { flex: 1 },
   customersCount: { fontSize: 13, color: '#475569', fontWeight: '500' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   search: { margin: 16, marginBottom: 0 },
   empty: { color: '#475569', textAlign: 'center', padding: 16 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  actions: { flexDirection: 'row', gap: 2 },
   action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   actionText: { color: '#1D4ED8', fontWeight: '700' },
-  danger: { color: '#B91C1C', fontWeight: '700' },
   input: { minHeight: 44, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 9, padding: 10, color: '#0F172A' },
   choice: { minHeight: 44, padding: 10, justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: '#CBD5E1' },
   selected: { backgroundColor: '#DBEAFE', borderColor: '#2563EB' },

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { IconButton } from '../../../src/components/ActionIcon';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { useProducts, useCurrentPrices, useCreateProduct, useUpdateProduct, useDeleteProduct } from '../../../src/hooks/useProducts';
 import { Product, ProductUnit } from '../../../src/domain/types';
@@ -94,13 +95,13 @@ export default function OwnerProductsScreen() {
           ListEmptyComponent={<Text style={styles.empty}>{t('no_matching_products')}</Text>}
           renderItem={({ item }) => {
             const current = priceMap.get(item.id);
+            const productName = language === 'hi' ? item.nameHi : item.nameEn;
             return (
-              <View style={[styles.card, !item.isAvailable && styles.cardUnavailable]}>
+              <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.productName}>{language === 'hi' ? item.nameHi : item.nameEn}</Text>
+                  <View style={styles.details}>
+                    <Text style={styles.productName}>{productName}</Text>
                     <Text style={styles.altName}>{language === 'hi' ? item.nameEn : item.nameHi}</Text>
-                    <Text style={styles.price}>{current === undefined ? t('price_unavailable') : `${formatINR(current)} / ${t(`unit_${item.unit}`)}`}</Text>
                   </View>
                   <Pressable
                     accessibilityRole="button"
@@ -112,13 +113,12 @@ export default function OwnerProductsScreen() {
                     </Text>
                   </Pressable>
                 </View>
-                <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" style={styles.action} onPress={() => showEditor(item)}>
-                    <Text style={styles.changePriceBtnText}>{t('edit_product')}</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.action} disabled={remove.isPending} onPress={() => deleteProduct(item)}>
-                    <Text style={styles.danger}>{t('delete')}</Text>
-                  </Pressable>
+                <View style={styles.cardFooter}>
+                  <Text style={styles.price}>{current === undefined ? t('price_unavailable') : `${formatINR(current)} / ${t(`unit_${item.unit}`)}`}</Text>
+                  <View style={styles.actions}>
+                    <IconButton name="edit" label={`${t('edit_product')} · ${productName}`} onPress={() => showEditor(item)} />
+                    <IconButton name="delete" tone="danger" label={`${t('delete_product')} · ${productName}`} disabled={remove.isPending} onPress={() => deleteProduct(item)} />
+                  </View>
                 </View>
               </View>
             );
@@ -170,23 +170,22 @@ const styles = StyleSheet.create({
   addBtnText: { color: '#fff', fontWeight: '600', fontSize: 13 },
   list: { padding: 16, gap: 12 },
   card: {
-    backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
+    backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8,
     borderWidth: 1, borderColor: '#E2E8F0',
   },
-  cardUnavailable: { opacity: 0.6 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  details: { flex: 1 },
   productName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   altName: { fontSize: 13, color: '#64748B', marginTop: 2 },
-  price: { fontSize: 16, fontWeight: '800', color: '#2563EB', marginTop: 6 },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingTop: 4, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+  price: { flex: 1, fontSize: 16, fontWeight: '800', color: '#1E40AF' },
   availBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  changePriceBtnText: { fontSize: 12, color: '#1E40AF', fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   search: { margin: 16, marginBottom: 0 },
   empty: { color: '#475569', textAlign: 'center', padding: 16 },
-  actions: { flexDirection: 'row', gap: 12, flexWrap: 'wrap', marginTop: 6 },
+  actions: { flexDirection: 'row', gap: 2 },
   action: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 6 },
-  danger: { color: '#B91C1C', fontWeight: '700' },
   label: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   input: { minHeight: 44, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 9, padding: 10, color: '#0F172A' },
   unitRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

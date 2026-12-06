@@ -6,9 +6,18 @@ const icons = {
   phone: require('../../assets/actions/phone.png'),
   pin: require('../../assets/actions/pin.png'),
   profile: require('../../assets/actions/profile.png'),
+  edit: require('../../assets/actions/edit.png'),
+  deactivate: require('../../assets/actions/deactivate.png'),
+  delete: require('../../assets/actions/delete.png'),
 };
 
 type IconName = keyof typeof icons;
+
+const toneColors = {
+  default: { foreground: '#1D4ED8', background: '#EFF6FF' },
+  warning: { foreground: '#92400E', background: '#FEF3C7' },
+  danger: { foreground: '#B91C1C', background: '#FEE2E2' },
+};
 
 export function ActionIcon({ name, size = 18, color = '#1D4ED8' }: {
   name: IconName;
@@ -18,18 +27,20 @@ export function ActionIcon({ name, size = 18, color = '#1D4ED8' }: {
   return <Image accessible={false} source={icons[name]} style={{ width: size, height: size, tintColor: color }} />;
 }
 
-export function IconButton({ name, label, onPress, disabled = false, prominent = false }: {
+export function IconButton({ name, label, onPress, disabled = false, prominent = false, tone = 'default' }: {
   name: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
   prominent?: boolean;
+  tone?: keyof typeof toneColors;
 }) {
+  const { foreground, background } = toneColors[tone];
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={styles.target}>
       {({ pressed }) => (
-        <View style={[styles.circle, prominent && styles.prominent, pressed && styles.pressed, disabled && styles.disabled]}>
-          <ActionIcon name={name} color={prominent ? '#FFFFFF' : '#1D4ED8'} />
+        <View style={[styles.circle, { backgroundColor: prominent ? foreground : background }, pressed && styles.pressed, disabled && styles.disabled]}>
+          <ActionIcon name={name} color={prominent ? '#FFFFFF' : foreground} />
         </View>
       )}
     </Pressable>
@@ -38,8 +49,7 @@ export function IconButton({ name, label, onPress, disabled = false, prominent =
 
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
-  prominent: { backgroundColor: '#1D4ED8' },
+  circle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.4 },
 });
