@@ -5,6 +5,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
+import { matchesCustomerSearch } from '../../../../src/domain/deliveries';
 import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../../src/hooks/useCustomers';
 import { useAgents } from '../../../../src/hooks/useAgents';
 import { Customer } from '../../../../src/domain/types';
@@ -41,11 +43,9 @@ export default function OwnerCustomersScreen() {
   const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
 
   const filteredCustomers = useMemo(() => {
+    const addressSearch = search.trim().toLowerCase();
     return customers.filter((c) => {
-      const matchSearch =
-        c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.phone.includes(search) ||
-        c.address.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = matchesCustomerSearch(c, search) || c.address.toLowerCase().includes(addressSearch);
       const matchAgent = selectedAgentFilter === 'all' || c.agentId === selectedAgentFilter;
       const matchStatus = selectedStatusFilter === 'all' || c.status === selectedStatusFilter;
       return matchSearch && matchAgent && matchStatus;
@@ -136,12 +136,7 @@ export default function OwnerCustomersScreen() {
 
       {/* Search Input */}
       <View style={styles.searchBox}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t('search')}
-          value={search}
-          onChangeText={setSearch}
-        />
+        <CustomerSearchInput includeAddress value={search} onChangeText={setSearch} />
       </View>
 
       {/* Filter Tabs */}
@@ -194,6 +189,7 @@ export default function OwnerCustomersScreen() {
           data={filteredCustomers}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => {
             const ag = agentMap.get(item.agentId);
             const isStopped = item.status === 'stopped';
@@ -244,7 +240,7 @@ export default function OwnerCustomersScreen() {
             );
           }}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No customers match the filter.</Text>
+            <Text style={styles.emptyText}>{t('no_matching_customers')}</Text>
           }
         />
       )}
@@ -366,10 +362,6 @@ const styles = StyleSheet.create({
   bulkBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   bulkBtnText: { color: '#1E40AF', fontWeight: '600', fontSize: 13 },
   searchBox: { paddingHorizontal: 16, paddingTop: 12 },
-  searchInput: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 10, fontSize: 14,
-  },
   filtersRow: { paddingHorizontal: 16, paddingVertical: 10 },
   filterChip: {
     backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1',

@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ActionIcon, IconButton } from '../../../../src/components/ActionIcon';
+import { IconButton } from '../../../../src/components/ActionIcon';
+import { AddressLine } from '../../../../src/components/AddressLine';
+import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
 import { AddProductsSheet, AddVacationSheet, DeliverySheet } from '../../../../src/components/DeliverySheets';
 import { formatDate, today } from '../../../../src/domain/dates';
 import { matchesCustomerSearch, orderTotalPaise, summarizeDeliveries } from '../../../../src/domain/deliveries';
@@ -95,12 +97,7 @@ export default function AgentTodayScreen() {
               <View style={styles.customer}>
                 <Text style={styles.customerName}>{customer?.name ?? t('customer_name')}</Text>
                 {customer?.address ? (
-                  <View style={styles.addressRow}>
-                    <ActionIcon name="pin" size={14} color="#64748B" />
-                    <Text style={[styles.customer, styles.addressText]}>
-                      {customer.address}{customer.landmark ? ` (${customer.landmark})` : ''}
-                    </Text>
-                  </View>
+                  <AddressLine address={customer.address} landmark={customer.landmark} style={styles.addressRow} />
                 ) : null}
                 <Text style={styles.address}>{t(`shift_${order.shift}`)}{onVacation ? ` · ${t('on_vacation')}` : ''}</Text>
               </View>
@@ -163,18 +160,7 @@ export default function AgentTodayScreen() {
           </TouchableOpacity>
           <IconButton name="profile" label={t('profile')} onPress={() => router.push('/(agent)/profile')} />
         </View>
-        <TextInput
-          accessibilityLabel={t('search_deliveries')}
-          style={styles.search}
-          placeholder={t('search_deliveries')}
-          placeholderTextColor="#64748B"
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          value={search}
-          onChangeText={setSearch}
-        />
+        <CustomerSearchInput style={styles.search} value={search} onChangeText={setSearch} />
 
         <View style={styles.shiftSelector}>
           {shiftOptions.map((option) => (
@@ -293,7 +279,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { paddingHorizontal: 16, paddingTop: 8, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   headerTitle: { fontSize: 21, fontWeight: '800', color: '#0F172A' },
-  search: { minHeight: 44, marginTop: 10, paddingHorizontal: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 9, color: '#0F172A', backgroundColor: '#F8FAFC' },
+  search: { marginTop: 10 },
   productsButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: '#EFF6FF', borderRadius: 9 },
   shiftSelector: { flexDirection: 'row', gap: 8, marginTop: 10 },
   shiftBtn: { minHeight: 38, flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F9' },
@@ -311,8 +297,7 @@ const styles = StyleSheet.create({
   customer: { flex: 1 },
   customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   address: { fontSize: 13, color: '#475569', marginTop: 3 },
-  addressRow: { flexDirection: 'row', gap: 4, alignItems: 'flex-start', marginTop: 4 },
-  addressText: { fontSize: 13, color: '#475569' },
+  addressRow: { marginTop: 4 },
   badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20 },
   badgeText: { fontSize: 12, fontWeight: '700' },
   itemsBox: { gap: 5, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
