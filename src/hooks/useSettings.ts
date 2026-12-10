@@ -1,11 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsRepo, subscribeToChanges } from '../data/index';
+import { settingsRepo, IS_MOCK, subscribeToChanges } from '../data/index';
 import { ShopSettings } from '../domain/types';
+import { useAuthStore } from '../store/authStore';
 import { useUIStore } from '../store/uiStore';
 import { useEffect } from 'react';
 
 export function useSettings() {
   const setLanguage = useUIStore((s) => s.setLanguage);
+  const signedIn = useAuthStore((state) => !!state.user);
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -16,6 +18,7 @@ export function useSettings() {
   const query = useQuery({
     queryKey: ['settings'],
     queryFn: () => settingsRepo.get(),
+    enabled: IS_MOCK || signedIn,
   });
 
   useEffect(() => {

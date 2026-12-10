@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSettings, useUpdateSettings } from '../../../../src/hooks/useSettings';
+import { IS_MOCK } from '../../../../src/data';
 import { useLogout } from '../../../../src/hooks/useAuth';
 import { useDemoTools } from '../../../../src/hooks/useDemoTools';
 import { addDays, today } from '../../../../src/domain/dates';
@@ -131,13 +132,13 @@ export default function OwnerSettingsScreen() {
 
         {/* Demo Tools Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>🛠️ {t('demo_tools')}</Text>
+          <Text style={styles.sectionTitle}>🛠️ {t(IS_MOCK ? 'demo_tools' : 'settings_title')}</Text>
 
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => logout()}
           >
-            <Text style={styles.actionBtnText}>🔄 {t('switch_role')}</Text>
+            <Text style={styles.actionBtnText}>🔄 {t(IS_MOCK ? 'switch_role' : 'logout')}</Text>
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -155,11 +156,13 @@ export default function OwnerSettingsScreen() {
             </TouchableOpacity>
           </View>
 
+          {IS_MOCK && (<>
           <View style={styles.divider} />
 
           <TouchableOpacity style={[styles.actionBtn, styles.dangerBtn]} onPress={handleResetData}>
             <Text style={[styles.actionBtnText, styles.dangerText]}>⚠️ {t('reset_data')}</Text>
           </TouchableOpacity>
+          </>)}
         </View>
       </ScrollView>
     </SafeAreaView>

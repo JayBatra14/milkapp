@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
-  Modal, ActivityIndicator, Platform, StatusBar as RNStatusBar,
+  Modal, ActivityIndicator, TextInput, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useUsers, useLogin } from '../src/hooks/useAuth';
 import { User } from '../src/domain/types';
+import { IS_MOCK } from '../src/data';
 import { useTranslation } from '../src/i18n';
 
 const COLORS = {
@@ -21,6 +22,46 @@ const COLORS = {
 };
 
 export default function LoginScreen() {
+  return IS_MOCK ? <DemoLogin /> : <EmailLogin />;
+}
+
+function EmailLogin() {
+  const { t } = useTranslation();
+  const login = useLogin();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  function submit() {
+    if (email.trim() && password && !login.isPending) login.mutate({ email, password });
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.logo}>🥛</Text>
+          <Text accessibilityRole="header" style={styles.title}>{t('app_name')}</Text>
+        </View>
+        <View style={styles.buttons}>
+          <TextInput accessibilityLabel={t('login_email')} placeholder={t('login_email')} placeholderTextColor="#64748B"
+            style={styles.emailInput} value={email} onChangeText={setEmail} autoCapitalize="none"
+            autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!login.isPending} />
+          <TextInput accessibilityLabel={t('login_password')} placeholder={t('login_password')} placeholderTextColor="#64748B"
+            style={styles.emailInput} value={password} onChangeText={setPassword} secureTextEntry
+            autoComplete="current-password" onSubmitEditing={submit} editable={!login.isPending} />
+          {login.isError && <Text accessibilityRole="alert" style={styles.loginError}>{login.error.message}</Text>}
+          <TouchableOpacity accessibilityRole="button" style={[styles.btn, styles.ownerBtn,
+            (!email.trim() || !password || login.isPending) && styles.loginDisabled]}
+            disabled={!email.trim() || !password || login.isPending} onPress={submit}>
+            {login.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{t('login_email_submit')}</Text>}
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function DemoLogin() {
   const { t } = useTranslation();
   const { data: users, isLoading: usersLoading } = useUsers();
   const { mutate: login, isPending: loginPending } = useLogin();
@@ -132,6 +173,10 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  emailInput: { minHeight: 48, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 12, backgroundColor: '#FFFFFF', color: '#0F172A' },
+  loginError: { color: '#B91C1C', fontSize: 14, marginBottom: 8 },
+  loginDisabled: { opacity: 0.55 },
+
   safe: { flex: 1, backgroundColor: COLORS.bg },
   container: { flex: 1, paddingHorizontal: 24, justifyContent: 'center' },
   demoBadge: {

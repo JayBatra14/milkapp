@@ -1,32 +1,37 @@
-/**
- * src/data/index.ts
- *
- * Single export point for all active repositories.
- * To swap from mock data to Supabase (or any real database):
- * 1. Implement the repository interfaces in src/data/supabase/
- * 2. Update the export statements in this file to export from ./supabase/
- *
- * No screens, hooks, or domain logic will ever need to change!
- */
-export { mockAuthRepo as authRepo } from './mock/MockAuthRepo';
-export { mockAgentRepo as agentRepo } from './mock/MockAgentRepo';
-export { mockCustomerRepo as customerRepo } from './mock/MockCustomerRepo';
-export { mockProductRepo as productRepo } from './mock/MockProductRepo';
-export { mockStandingOrderRepo as standingOrderRepo } from './mock/MockStandingOrderRepo';
-export { mockOrderRepo as orderRepo } from './mock/MockOrderRepo';
-export { mockHolidayRepo as holidayRepo } from './mock/MockHolidayRepo';
-export { mockLeaveRepo as leaveRepo } from './mock/MockLeaveRepo';
-export { mockBillRepo as billRepo } from './mock/MockBillRepo';
-export { mockPaymentRepo as paymentRepo } from './mock/MockPaymentRepo';
-export { mockNotificationRepo as notificationRepo } from './mock/MockNotificationRepo';
-export { mockSettingsRepo as settingsRepo } from './mock/MockSettingsRepo';
+import * as hosted from './supabase/repositories';
+import { subscribeHostedChanges } from './supabase/changes';
+import { mockAuthRepo } from './mock/MockAuthRepo';
+import { mockAgentRepo } from './mock/MockAgentRepo';
+import { mockCustomerRepo } from './mock/MockCustomerRepo';
+import { mockProductRepo } from './mock/MockProductRepo';
+import { mockStandingOrderRepo } from './mock/MockStandingOrderRepo';
+import { mockOrderRepo } from './mock/MockOrderRepo';
+import { mockHolidayRepo } from './mock/MockHolidayRepo';
+import { mockLeaveRepo } from './mock/MockLeaveRepo';
+import { mockBillRepo } from './mock/MockBillRepo';
+import { mockPaymentRepo } from './mock/MockPaymentRepo';
+import { mockNotificationRepo } from './mock/MockNotificationRepo';
+import { mockSettingsRepo } from './mock/MockSettingsRepo';
 
-export const IS_MOCK = true;
+export const IS_MOCK = process.env.EXPO_PUBLIC_DATA_BACKEND !== 'supabase';
+
+export const authRepo = IS_MOCK ? mockAuthRepo : hosted.auth;
+export const agentRepo = IS_MOCK ? mockAgentRepo : hosted.agents;
+export const customerRepo = IS_MOCK ? mockCustomerRepo : hosted.customers;
+export const productRepo = IS_MOCK ? mockProductRepo : hosted.products;
+export const standingOrderRepo = IS_MOCK ? mockStandingOrderRepo : hosted.standingOrders;
+export const orderRepo = IS_MOCK ? mockOrderRepo : hosted.orders;
+export const holidayRepo = IS_MOCK ? mockHolidayRepo : hosted.holidays;
+export const leaveRepo = IS_MOCK ? mockLeaveRepo : hosted.leaves;
+export const billRepo = IS_MOCK ? mockBillRepo : hosted.bills;
+export const paymentRepo = IS_MOCK ? mockPaymentRepo : hosted.payments;
+export const notificationRepo = IS_MOCK ? mockNotificationRepo : hosted.notifications;
+export const settingsRepo = IS_MOCK ? mockSettingsRepo : hosted.settings;
 
 import { emitter, delay, fastForwardToDate, resetStore } from './mock/store';
 import type { DemoRepo, StoreEvent } from './repositories';
 
-export const demoRepo: DemoRepo = {
+export const demoRepo: DemoRepo = IS_MOCK ? {
   async reset() {
     await delay();
     await resetStore();
@@ -35,10 +40,11 @@ export const demoRepo: DemoRepo = {
     await delay();
     return fastForwardToDate(date);
   },
-};
+} : hosted.tools;
 
 export function subscribeToChanges(events: StoreEvent | StoreEvent[], listener: () => void) {
   const names = [events].flat();
+  if (!IS_MOCK) return subscribeHostedChanges(names, listener);
   for (const name of names) emitter.on(name, listener);
   return () => {
     for (const name of names) emitter.off(name, listener);

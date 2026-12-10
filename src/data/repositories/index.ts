@@ -9,7 +9,7 @@ import {
 export interface AuthRepo {
   getUsers(): Promise<User[]>;
   getCurrentSession(): Promise<{ user: User } | null>;
-  login(userId: string): Promise<{ user: User }>;
+  login(userId: string, password?: string): Promise<{ user: User }>;
   logout(): Promise<void>;
 }
 

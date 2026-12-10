@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, Alert, TextInput, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { IS_MOCK } from '../../../../src/data';
 import { useLogout } from '../../../../src/hooks/useAuth';
 import { useDemoTools } from '../../../../src/hooks/useDemoTools';
 import { addDays, today } from '../../../../src/domain/dates';
@@ -49,15 +50,16 @@ export default function AgentSettingsScreen() {
 
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>🛠️ {t('demo_tools')}</Text>
+          <Text style={styles.cardTitle}>🛠️ {t(IS_MOCK ? 'demo_tools' : 'settings_title')}</Text>
 
           <TouchableOpacity
             style={styles.btn}
             onPress={() => logout()}
           >
-            <Text style={styles.btnText}>🔄 {t('switch_role')}</Text>
+            <Text style={styles.btnText}>🔄 {t(IS_MOCK ? 'switch_role' : 'logout')}</Text>
           </TouchableOpacity>
 
+          {IS_MOCK && (<>
           <View style={styles.divider} />
 
           <Text style={styles.fieldLabel}>⚡ {t('fast_forward')}</Text>
@@ -78,6 +80,7 @@ export default function AgentSettingsScreen() {
           <TouchableOpacity style={[styles.btn, styles.dangerBtn]} onPress={handleReset}>
             <Text style={[styles.btnText, styles.dangerText]}>⚠️ {t('reset_data')}</Text>
           </TouchableOpacity>
+          </>)}
         </View>
       </ScrollView>
     </SafeAreaView>

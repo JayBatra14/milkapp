@@ -84,27 +84,9 @@ src/
 
 ---
 
-## 🔄 How to Swap to a Real Backend (e.g. Supabase)
+## Supabase backend
 
-The entire application relies on repository interfaces in `src/data/repositories/`. Screens **never** interact with storage directly.
-
-To migrate from Mock Data to Supabase:
-1. Create folder `src/data/supabase/`.
-2. Implement each interface from `src/data/repositories/` (e.g. `SupabaseOrderRepo.ts`, `SupabaseBillRepo.ts`).
-3. Open `src/data/index.ts` and change the exports:
-
-```typescript
-// src/data/index.ts
-
-// BEFORE (Mock Data):
-export { mockOrderRepo as orderRepo } from './mock/MockOrderRepo';
-export { mockBillRepo as billRepo } from './mock/MockBillRepo';
-
-// AFTER (Supabase):
-export { supabaseOrderRepo as orderRepo } from './supabase/SupabaseOrderRepo';
-export { supabaseBillRepo as billRepo } from './supabase/SupabaseBillRepo';
-```
-4. **Zero screen code, zero hooks, and zero domain logic need to change!**
+The app selects its backend through `src/data/index.ts`. Start in demo mode or use the [Supabase setup guide](supabase/README.md) to deploy the database migrations, create staff accounts, and enable hosted mode in `.env.local`. The hosted app uses email and password sign-in.
 
 ---
 

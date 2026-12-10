@@ -21,6 +21,9 @@ export const en = {
 
   // Auth
   login_title: 'Welcome to Dairy Ledger',
+  login_email: 'Email',
+  login_password: 'Password',
+  login_email_submit: 'Sign in',
   login_owner: 'Continue as Owner',
   login_agent: 'Continue as Delivery Agent',
   select_agent: 'Select Agent',
