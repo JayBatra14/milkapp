@@ -139,6 +139,8 @@ export interface Order {
   notDeliveredReason?: NotDeliveredReason;
   notDeliveredNote?: string;
   cashCollectedPaise?: Paise;
+  generated?: boolean;
+  scheduleLocked?: boolean;
   deliveredAt?: string; // ISO string
   createdAt: string;
   updatedAt: string;

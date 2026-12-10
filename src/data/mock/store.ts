@@ -108,38 +108,51 @@ export async function resetStore(): Promise<void> {
   await setState(() => defaultState(), allEvents);
 }
 
-/** Fast-forward helper: generates orders for any chosen date if not already generated */
+/** Refreshes pending recurring orders for the selected date. */
 export async function fastForwardToDate(targetDate: DateString): Promise<number> {
-  let count = 0;
+  let changed = 0;
   await setState((state) => {
-    count = state.orders.filter((order) => order.date === targetDate).length;
-    if (count > 0 || state.generatedDates?.includes(targetDate)) return state;
-
-    const inputs = generateDailyOrders({
+    const activeAgents = new Set(state.agents.filter((agent) => agent.isActive && !agent.isArchived).map((agent) => agent.id));
+    const slot = (order: Pick<Order, 'customerId' | 'shift'>) => `${order.customerId}|${order.shift}`;
+    const isRecurring = (order: Order) => order.date === targetDate &&
+      (order.generated ?? /^ord-\d+$/.test(order.id));
+    const desired = new Map(generateDailyOrders({
       date: targetDate,
       customers: state.customers,
       standingOrders: state.standingOrders.filter((line) =>
-        state.products.some((product) => product.id === line.productId && product.isAvailable)),
+        state.products.some((product) => product.id === line.productId && product.isAvailable && !product.isArchived)),
       leaves: state.leaves,
       holidays: state.holidays,
       productPrices: state.productPrices,
-    });
+    }).filter((order) => activeAgents.has(order.agentId)).map((order) => [slot(order), order]));
+
     const now = new Date().toISOString();
-    const newOrders: Order[] = inputs.map((input) => ({
-      ...input,
-      id: genId('ord'),
-      status: 'pending',
-      createdAt: now,
-      updatedAt: now,
-    }));
-    count = newOrders.length;
-    return {
-      ...state,
-      generatedDates: [...(state.generatedDates ?? []), targetDate],
-      orders: [...state.orders, ...newOrders],
-    };
+    const mayRefresh = targetDate >= today();
+    const orders = state.orders.flatMap((order) => {
+      if (!isRecurring(order)) return [order];
+      const next = desired.get(slot(order));
+      desired.delete(slot(order));
+      if (!mayRefresh || order.status !== 'pending' || order.scheduleLocked) return [order];
+      if (!next) {
+        changed++;
+        return [];
+      }
+
+      const items = next.items.map((item) => ({
+        ...item,
+        unitPricePaise: order.items.find((previous) => previous.productId === item.productId)?.unitPricePaise ?? item.unitPricePaise,
+      }));
+      if (order.agentId === next.agentId && JSON.stringify(items) === JSON.stringify(order.items)) return [order];
+      changed++;
+      return [{ ...order, ...next, items, updatedAt: now }];
+    });
+    for (const next of desired.values()) {
+      orders.push({ ...next, id: genId('ord'), status: 'pending', generated: true, createdAt: now, updatedAt: now });
+      changed++;
+    }
+    return changed ? { ...state, orders } : state;
   }, 'orders:changed');
-  return count;
+  return changed;
 }
 
 export function delay(ms = MOCK_DELAY_MS): Promise<void> {

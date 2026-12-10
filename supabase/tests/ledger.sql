@@ -113,4 +113,42 @@ begin
     raise exception 'Undo did not refresh the bill'; end if;
 end $$;
 
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
+do $$
+declare
+  customer uuid := '30000000-0000-0000-0000-000000000001';
+  next_date date := public.ledger_today() + 1;
+  before_order public.orders;
+  after_order public.orders;
+begin
+  perform public.generate_ledger_orders(next_date);
+  select * into before_order from public.orders where customer_id = customer and date = next_date and generated;
+
+  insert into public.products (id,name_en,name_hi,unit) values
+    ('40000000-0000-0000-0000-000000000002','Curd','दही','kg'),
+    ('40000000-0000-0000-0000-000000000003','Buffalo Milk','भैंस का दूध','litre');
+  insert into public.product_prices (product_id,price_paise,effective_from) values
+    ('40000000-0000-0000-0000-000000000002',5000,public.ledger_today()),
+    ('40000000-0000-0000-0000-000000000003',8000,public.ledger_today());
+  insert into public.standing_orders (customer_id,product_id,quantity,shift) values
+    (customer,'40000000-0000-0000-0000-000000000002',1,'morning'),
+    (customer,'40000000-0000-0000-0000-000000000003',2,'morning');
+
+  if public.generate_ledger_orders(next_date) <> 1 then raise exception 'Pending order not refreshed'; end if;
+  select * into after_order from public.orders where customer_id = customer and date = next_date and generated;
+  if before_order.id is distinct from after_order.id or jsonb_array_length(after_order.items) is distinct from 3 then
+    raise exception 'Standing items were not merged into the original recurring order';
+  end if;
+  if (select jsonb_array_length(items) from public.orders where customer_id = customer and date = public.ledger_today() and generated) <> 1 then
+    raise exception 'Explicit generation changed a different delivery date';
+  end if;
+  if public.generate_ledger_orders(next_date) <> 0 then raise exception 'Repeat generation changed an up-to-date order'; end if;
+
+  update public.orders set items = before_order.items where id = after_order.id;
+  perform public.generate_ledger_orders(next_date);
+  if (select jsonb_array_length(items) from public.orders where id = after_order.id) <> 1 then
+    raise exception 'Generation replaced a manual order edit';
+  end if;
+end $$;
+
 rollback;

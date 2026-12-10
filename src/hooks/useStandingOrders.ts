@@ -3,6 +3,14 @@ import { standingOrderRepo, subscribeToChanges } from '../data/index';
 import { StandingOrderLine } from '../domain/types';
 import { useEffect } from 'react';
 
+function invalidateSchedule(qc: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ['standing-orders'] }),
+    qc.invalidateQueries({ queryKey: ['orders'] }),
+    qc.invalidateQueries({ queryKey: ['dashboard'] }),
+  ]);
+}
+
 export function useStandingOrdersByCustomer(customerId: string) {
   const qc = useQueryClient();
   useEffect(() => {
@@ -34,7 +42,7 @@ export function useCreateStandingOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Omit<StandingOrderLine, 'id'>) => standingOrderRepo.create(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['standing-orders'] }),
+    onSuccess: () => invalidateSchedule(qc),
   });
 }
 
@@ -43,7 +51,7 @@ export function useUpdateStandingOrder() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<StandingOrderLine> }) =>
       standingOrderRepo.update(id, patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['standing-orders'] }),
+    onSuccess: () => invalidateSchedule(qc),
   });
 }
 
@@ -51,6 +59,6 @@ export function useDeleteStandingOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => standingOrderRepo.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['standing-orders'] }),
+    onSuccess: () => invalidateSchedule(qc),
   });
 }

@@ -3,12 +3,15 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, Switch, Alert,
 } from 'react-native';
+import { router } from 'expo-router';
+import { Calendar } from 'react-native-calendars';
+import { DeliverySheet } from '../../../../src/components/DeliverySheets';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSettings, useUpdateSettings } from '../../../../src/hooks/useSettings';
 import { IS_MOCK } from '../../../../src/data';
 import { useLogout } from '../../../../src/hooks/useAuth';
 import { useDemoTools } from '../../../../src/hooks/useDemoTools';
-import { addDays, today } from '../../../../src/domain/dates';
+import { addDays, formatDate, today } from '../../../../src/domain/dates';
 import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerSettingsScreen() {
@@ -23,6 +26,7 @@ export default function OwnerSettingsScreen() {
   const [cutoffTime, setCutoffTime] = useState(settings?.deliveryCutoffTime ?? '12:00');
   const [agentsCanChangeQty, setAgentsCanChangeQty] = useState(settings?.agentsCanChangeQty ?? true);
   const [targetDate, setTargetDate] = useState(addDays(today(), 1));
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   function handleSaveShopSettings() {
     updateSettings(
@@ -61,11 +65,15 @@ export default function OwnerSettingsScreen() {
   }
 
   async function handleFastForward() {
+    const date = targetDate;
     try {
-      const count = await generateOrders.mutateAsync(targetDate.trim());
-      Alert.alert('Fast-Forward Complete', `Generated/loaded ${count} orders for ${targetDate}`);
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+      const count = await generateOrders.mutateAsync(date);
+      Alert.alert(t('generation_complete'), t('orders_synced', { count, date: formatDate(date) }), [
+        { text: t('view_delivery_date'), onPress: () => router.push({ pathname: '/(owner)/calendar', params: { date } }) },
+        { text: 'OK', style: 'cancel' },
+      ]);
+    } catch (error) {
+      Alert.alert(t('error'), error instanceof Error ? error.message : undefined);
     }
   }
 
@@ -112,6 +120,7 @@ export default function OwnerSettingsScreen() {
 
           <Text style={styles.label}>{t('cutoff_time')}:</Text>
           <TextInput style={styles.input} value={cutoffTime} onChangeText={setCutoffTime} placeholder="HH:MM" />
+          <Text style={styles.switchSub}>{t('cutoff_time_help')}</Text>
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
@@ -145,14 +154,12 @@ export default function OwnerSettingsScreen() {
 
           <Text style={styles.label}>⚡ {t('fast_forward')}:</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              value={targetDate}
-              onChangeText={setTargetDate}
-              placeholder="YYYY-MM-DD"
-            />
-            <TouchableOpacity style={styles.ffBtn} onPress={handleFastForward}>
-              <Text style={styles.ffBtnText}>Generate</Text>
+            <TouchableOpacity accessibilityRole="button" style={[styles.input, { flex: 1 }]}
+              disabled={generateOrders.isPending} onPress={() => setDatePickerOpen(true)}>
+              <Text>{formatDate(targetDate)}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={styles.ffBtn} disabled={generateOrders.isPending} onPress={handleFastForward}>
+              <Text style={styles.ffBtnText}>{t(generateOrders.isPending ? 'loading' : 'generate_orders_button')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -165,6 +172,18 @@ export default function OwnerSettingsScreen() {
           </>)}
         </View>
       </ScrollView>
+      {datePickerOpen && (
+        <DeliverySheet title={t('fast_forward')} onClose={() => setDatePickerOpen(false)}>
+          <Calendar
+            current={targetDate}
+            markedDates={{ [targetDate]: { selected: true, selectedColor: '#2563EB' } }}
+            onDayPress={({ dateString }) => {
+              setTargetDate(dateString);
+              setDatePickerOpen(false);
+            }}
+          />
+        </DeliverySheet>
+      )}
     </SafeAreaView>
   );
 }

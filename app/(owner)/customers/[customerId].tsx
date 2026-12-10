@@ -6,17 +6,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
 import { useLocalSearchParams, router } from 'expo-router';
-import { useCustomer } from '../../../src/hooks/useCustomers';
+import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
 import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../../../src/hooks/useHolidays';
 import { useCustomerBalance } from '../../../src/hooks/useBills';
+import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
 import { formatINR } from '../../../src/domain/money';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
-import { Shift } from '../../../src/domain/types';
+import { Customer, Shift } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
 
 export default function CustomerDetailScreen() {
@@ -29,6 +30,10 @@ export default function CustomerDetailScreen() {
   const balance = useCustomerBalance(customerId ?? '');
   const { data: products = [] } = useProducts();
   const { data: agents = [] } = useAgents();
+
+  const updateCustomer = useUpdateCustomer();
+  const [draft, setDraft] = useState<Pick<Customer, 'name' | 'phone' | 'address' | 'landmark' | 'agentId' | 'status'> | null>(null);
+  const editableFields = ['name', 'phone', 'address', 'landmark'] as const;
 
   const { mutate: createStandingOrder } = useCreateStandingOrder();
   const { mutate: deleteStandingOrder } = useDeleteStandingOrder();
@@ -99,6 +104,24 @@ export default function CustomerDetailScreen() {
     );
   }
 
+  function saveCustomer() {
+    if (!draft || !customer || updateCustomer.isPending) return;
+    const name = draft.name.trim();
+    const phone = draft.phone.trim();
+    const address = draft.address.trim();
+    if (!name || !phone || !address) {
+      Alert.alert(t('error'), t('customer_required_details'));
+      return;
+    }
+    updateCustomer.mutate({
+      id: customer.id,
+      patch: { ...draft, name, phone, address, landmark: draft.landmark?.trim() || '' },
+    }, {
+      onSuccess: () => setDraft(null),
+      onError: (error) => Alert.alert(t('error'), error.message),
+    });
+  }
+
   function toggleWeekday(day: number) {
     setSoWeekdays((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort(),
@@ -133,6 +156,12 @@ export default function CustomerDetailScreen() {
         onOpenBill={(billId) => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId } })}
         profileDetails={
           <View style={styles.profileDetails}>
+            <TouchableOpacity accessibilityRole="button" style={styles.editButton} onPress={() => setDraft({
+              name: customer.name, phone: customer.phone, address: customer.address, landmark: customer.landmark,
+              agentId: customer.agentId, status: customer.status,
+            })}>
+              <Text style={styles.addMiniBtnText}>{t('edit_customer')}</Text>
+            </TouchableOpacity>
             <Text style={styles.agentInfo}>
               {t('customer_agent')} · {assignedAgent?.name ?? t(customer.agentId ? 'assigned_agent_unavailable' : 'agent_unassigned')}
             </Text>
@@ -216,6 +245,48 @@ export default function CustomerDetailScreen() {
         </TouchableOpacity>
 
       </CustomerDetail>
+
+      {draft && (
+        <DeliverySheet title={t('edit_customer')} onClose={() => { if (!updateCustomer.isPending) setDraft(null); }}>
+          {editableFields.map((field) => (
+            <View key={field}>
+              <Text style={styles.label}>{t(`customer_${field}`)}</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel={t(`customer_${field}`)}
+                value={draft[field] ?? ''}
+                keyboardType={field === 'phone' ? 'phone-pad' : 'default'}
+                editable={!updateCustomer.isPending}
+                onChangeText={(value) => setDraft((current) => current && ({ ...current, [field]: value }))}
+              />
+            </View>
+          ))}
+          <Text style={styles.label}>{t('customer_agent')}</Text>
+          <View style={styles.chipRow}>
+            {agents.filter((agent) => agent.id === draft.agentId || (agent.isActive && !agent.isArchived)).map((agent) => (
+              <TouchableOpacity key={agent.id} style={[styles.chip, draft.agentId === agent.id && styles.chipActive]}
+                accessibilityRole="radio" accessibilityState={{ checked: draft.agentId === agent.id }}
+                disabled={updateCustomer.isPending} onPress={() => setDraft((current) => current && ({ ...current, agentId: agent.id }))}>
+                <Text style={[styles.chipText, draft.agentId === agent.id && styles.chipTextActive]}>{agent.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.label}>{t('customer_status')}</Text>
+          <View style={styles.chipRow}>
+            {(['active', 'stopped'] as const).map((status) => (
+              <TouchableOpacity key={status} style={[styles.chip, draft.status === status && styles.chipActive]}
+                accessibilityRole="radio" accessibilityState={{ checked: draft.status === status }}
+                disabled={updateCustomer.isPending} onPress={() => setDraft((current) => current && ({ ...current, status }))}>
+                <Text style={[styles.chipText, draft.status === status && styles.chipTextActive]}>{t(`customer_${status}`)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity accessibilityRole="button" disabled={updateCustomer.isPending}
+            style={[styles.modalBtn, { flex: 0, backgroundColor: '#2563EB' }]} onPress={saveCustomer}>
+            {updateCustomer.isPending ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '700' }}>{t('save')}</Text>}
+          </TouchableOpacity>
+        </DeliverySheet>
+      )}
 
       {/* Add Standing Order Modal */}
       <Modal visible={soModalVisible} transparent animationType="slide">
@@ -389,6 +460,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2E8F0',
   },
   profileDetails: { gap: 6 },
+  editButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, backgroundColor: '#EFF6FF', borderRadius: 8 },
   agentInfo: { fontSize: 13, color: '#1D4ED8', fontWeight: '600' },
   balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   balanceAmount: { fontSize: 16, fontWeight: '800' },

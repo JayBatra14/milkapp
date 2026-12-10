@@ -233,6 +233,7 @@ export function buildSeedData() {
       date: inp.date,
       shift: inp.shift,
       status: 'pending',
+      generated: true,
       items: inp.items,
       createdAt: new Date(`${T}T05:00:00+05:30`).toISOString(),
       updatedAt: new Date(`${T}T05:00:00+05:30`).toISOString(),

@@ -19,10 +19,10 @@ import { useTranslation } from '../../../src/i18n';
 
 export default function OwnerCalendarScreen() {
   const { t, language } = useTranslation();
-  const [selectedMonth, setSelectedMonth] = useState(today());
-  const [selectedDate, setSelectedDate] = useState(today());
+  const { customerId: initialCustomerId, date: initialDate } = useLocalSearchParams<{ customerId?: string; date?: string }>();
+  const [selectedMonth, setSelectedMonth] = useState(initialDate ?? today());
+  const [selectedDate, setSelectedDate] = useState(initialDate ?? today());
   const [mode, setMode] = useState<'agent' | 'customer'>('customer');
-  const { customerId: initialCustomerId } = useLocalSearchParams<{ customerId?: string }>();
   const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
   const [agentId, setAgentId] = useState('');
 

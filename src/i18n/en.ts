@@ -134,6 +134,13 @@ export const en = {
   // Customers
   customers_title: 'Customers',
   add_customer: 'Add Customer',
+  edit_customer: 'Edit customer',
+  customer_required_details: 'Enter the customer’s name, phone and address.',
+  generate_orders_button: 'Generate',
+  view_delivery_date: 'View in calendar',
+  generation_complete: 'Order generation complete',
+  orders_synced: '{{count}} orders changed for {{date}}.',
+  cutoff_time_help: 'This time is saved for reference. Automatic order generation and delivery updates do not use it.',
   customer_name: 'Name',
   customer_phone: 'Phone',
   customer_address: 'Address',

@@ -31,6 +31,10 @@ export function useCustomersByAgent(agentId: string) {
 }
 
 export function useCustomer(id: string) {
+  const qc = useQueryClient();
+  useEffect(() => subscribeToChanges('customers:changed', () => {
+    if (id) void qc.invalidateQueries({ queryKey: ['customers', id], exact: true });
+  }), [id, qc]);
   return useQuery({
     queryKey: ['customers', id],
     queryFn: () => customerRepo.getById(id),
@@ -50,7 +54,14 @@ export function useUpdateCustomer() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<Customer> }) => customerRepo.update(id, patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['customers'] }),
+    onSuccess: (customer) => {
+      qc.setQueryData(['customers', customer.id], customer);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['customers'] }),
+        qc.invalidateQueries({ queryKey: ['orders'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    },
   });
 }
 

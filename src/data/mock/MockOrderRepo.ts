@@ -62,7 +62,15 @@ export class MockOrderRepo implements OrderRepo {
     await setState((state) => {
       const previous = state.orders.find((order) => order.id === id);
       if (!previous) throw new Error(`Order ${id} not found`);
-      updated = { ...previous, ...patch, id, updatedAt: now };
+      const moved = (patch.date !== undefined && patch.date !== previous.date) ||
+        (patch.shift !== undefined && patch.shift !== previous.shift) ||
+        (patch.customerId !== undefined && patch.customerId !== previous.customerId);
+      const itemsChanged = patch.items !== undefined && JSON.stringify(patch.items) !== JSON.stringify(previous.items);
+      updated = {
+        ...previous, ...patch, id, updatedAt: now,
+        ...(moved ? { generated: false } : {}),
+        ...(itemsChanged ? { scheduleLocked: true } : {}),
+      };
       const next = {
         ...state,
         orders: state.orders.map((order) => order.id === id ? updated : order),
