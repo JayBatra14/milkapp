@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { buildSeedData } from '../../src/data/mock/seed';
 import { generateAndShareBillPdf } from '../../src/utils/pdf';
-import { shareBillViaWhatsApp } from '../../src/utils/whatsapp';
+import { openWhatsAppChat, shareBillViaWhatsApp } from '../../src/utils/whatsapp';
 
 jest.mock('expo-file-system', () => ({
   File: jest.fn(),
@@ -67,4 +67,16 @@ test('opens a prefilled WhatsApp bill and falls back to the web link', async () 
   );
   const [webLink] = jest.mocked(Linking.openURL).mock.calls[1];
   expect(decodeURIComponent(webLink)).toContain(customer.name);
+});
+
+test('opens a customer chat with no prefilled message and falls back to the web link', async () => {
+  const openURL = jest.mocked(Linking.openURL);
+  openURL.mockClear().mockRejectedValueOnce(new Error('WhatsApp unavailable')).mockResolvedValueOnce(true);
+
+  await openWhatsAppChat('098765 43210');
+
+  expect(openURL.mock.calls).toEqual([
+    ['whatsapp://send?phone=919876543210'],
+    ['https://wa.me/919876543210'],
+  ]);
 });

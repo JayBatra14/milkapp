@@ -1,4 +1,5 @@
 import { DateString } from '../../domain/types';
+import type { BottleBalance } from '../../domain/bottles';
 import {
   Agent, Product, ProductPrice, Customer, StandingOrderLine,
   CustomerHoliday, AgentLeave, Order, Bill, Payment, AppNotification,
@@ -33,6 +34,11 @@ export interface CustomerRepo {
   stop(id: string): Promise<Customer>;
   restart(id: string): Promise<Customer>;
   bulkAssignAgent(customerIds: string[], agentId: string): Promise<Customer[]>;
+}
+
+export interface BottleRepo {
+  getBalances(): Promise<Record<string, BottleBalance>>;
+  setPending(customerId: string, count: number): Promise<void>;
 }
 
 // ─── Product ───────────────────────────────────────────────────────────────
@@ -133,6 +139,7 @@ export interface SettingsRepo {
 export type StoreEvent =
   | 'orders:changed'
   | 'customers:changed'
+  | 'bottles:changed'
   | 'agents:changed'
   | 'leaves:changed'
   | 'holidays:changed'

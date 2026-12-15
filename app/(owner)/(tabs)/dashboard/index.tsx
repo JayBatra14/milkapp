@@ -5,6 +5,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { DashboardBottleCard } from '../../../../src/components/DashboardBottleCard';
+import { bottleTrackingEnabled } from '../../../../src/hooks/useBottles';
 import { useDashboard } from '../../../../src/hooks/useDashboard';
 import { useAgents } from '../../../../src/hooks/useAgents';
 import { useProducts } from '../../../../src/hooks/useProducts';
@@ -142,6 +144,8 @@ export default function OwnerDashboardScreen() {
             </Text>
           </View>
         </View>
+
+        {bottleTrackingEnabled && <DashboardBottleCard />}
 
         {/* Exceptions & Alerts (Leaves / Holidays today) */}
         <View style={styles.alertRow}>

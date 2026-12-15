@@ -82,9 +82,9 @@ export function useUpdateOrder() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<Order> }) =>
       orderRepo.update(id, patch),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['orders'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: async () => {
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      await qc.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 }

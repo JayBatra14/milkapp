@@ -3,6 +3,7 @@ import { Order, DateString } from '../../domain/types';
 import { OrderRepo, StoreEvent } from '../repositories/index';
 import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
+import { isBottleCount } from '../../domain/bottles';
 
 const orderEvents: StoreEvent[] = ['orders:changed', 'bills:changed', 'payments:changed'];
 
@@ -57,6 +58,7 @@ export class MockOrderRepo implements OrderRepo {
 
   async update(id: string, patch: Partial<Order>): Promise<Order> {
     await delay();
+    if (patch.bottlesGiven !== undefined && !isBottleCount(patch.bottlesGiven)) throw new Error('Enter a whole bottle count of zero or more.');
     const now = new Date().toISOString();
     let updated!: Order;
     await setState((state) => {

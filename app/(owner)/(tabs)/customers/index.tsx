@@ -6,9 +6,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
+import { BottleCounts } from '../../../../src/components/BottleCounts';
+import { EditBottleBalanceSheet } from '../../../../src/components/EditBottleBalanceSheet';
+import { IconButton } from '../../../../src/components/ActionIcon';
 import { matchesCustomerSearch } from '../../../../src/domain/deliveries';
 import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../../src/hooks/useCustomers';
 import { useAgents } from '../../../../src/hooks/useAgents';
+import { useBottleBalances } from '../../../../src/hooks/useBottles';
 import { Customer } from '../../../../src/domain/types';
 import { formatINR } from '../../../../src/domain/money';
 import { useTranslation } from '../../../../src/i18n';
@@ -17,6 +21,8 @@ export default function OwnerCustomersScreen() {
   const { t } = useTranslation();
   const { data: customers = [], isLoading } = useCustomers();
   const { data: agents = [] } = useAgents();
+  const { data: bottleBalances } = useBottleBalances();
+  const [bottleCustomer, setBottleCustomer] = useState<Customer>();
   const { mutate: createCustomer, isPending: creating } = useCreateCustomer();
   const { mutate: stopCustomer } = useStopCustomer();
   const { mutate: restartCustomer } = useRestartCustomer();
@@ -206,12 +212,13 @@ export default function OwnerCustomersScreen() {
             const isStopped = item.status === 'stopped';
 
             return (
-              <TouchableOpacity
-                style={[styles.card, isStopped && styles.cardStopped]}
-                activeOpacity={0.8}
-                onPress={() => router.push({ pathname: '/(owner)/customers/[customerId]', params: { customerId: item.id } })}
-              >
-                <View style={styles.cardHeader}>
+              <View style={[styles.card, isStopped && styles.cardStopped]}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.cardHeader}
+                  activeOpacity={0.8}
+                  onPress={() => router.push({ pathname: '/(owner)/customers/[customerId]', params: { customerId: item.id } })}
+                >
                   <View style={{ flex: 1 }}>
                     <Text style={styles.customerName}>{item.name}</Text>
                     <Text style={styles.address}>📍 {item.address} {item.landmark ? `(${item.landmark})` : ''}</Text>
@@ -234,7 +241,7 @@ export default function OwnerCustomersScreen() {
                       </Text>
                     ) : null}
                   </View>
-                </View>
+                </TouchableOpacity>
 
                 <View style={styles.cardFooter}>
                   <Text style={styles.phoneText}>📞 {item.phone}</Text>
@@ -247,7 +254,14 @@ export default function OwnerCustomersScreen() {
                     </Text>
                   </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
+
+                {bottleBalances && (
+                  <View style={styles.bottleRow}>
+                    <View style={styles.bottleCounts}><BottleCounts balance={bottleBalances[item.id]} /></View>
+                    <IconButton name="edit" label={`${t('edit_pending_bottles')} · ${item.name}`} onPress={() => setBottleCustomer(item)} />
+                  </View>
+                )}
+              </View>
             );
           }}
           ListEmptyComponent={
@@ -255,6 +269,8 @@ export default function OwnerCustomersScreen() {
           }
         />
       )}
+
+      {bottleCustomer && <EditBottleBalanceSheet customer={bottleCustomer} balance={bottleBalances?.[bottleCustomer.id]} onClose={() => setBottleCustomer(undefined)} />}
 
       {/* Add Customer Modal */}
       <Modal visible={addModalVisible} transparent animationType="slide">
@@ -360,6 +376,8 @@ export default function OwnerCustomersScreen() {
 }
 
 const styles = StyleSheet.create({
+  bottleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: '#E2E8F0', marginTop: 8 },
+  bottleCounts: { flex: 1 },
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   header: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

@@ -7,24 +7,20 @@ import { router } from 'expo-router';
 import { IconButton } from '../../../../src/components/ActionIcon';
 import { AddressLine } from '../../../../src/components/AddressLine';
 import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
+import { DeliveryOrderForm, type DeliveryDraft } from '../../../../src/components/DeliveryOrderForm';
 import { AddProductsSheet, AddVacationSheet, DeliverySheet } from '../../../../src/components/DeliverySheets';
 import { formatDate, today } from '../../../../src/domain/dates';
-import { matchesCustomerSearch, orderTotalPaise, summarizeDeliveries } from '../../../../src/domain/deliveries';
+import { matchesCustomerSearch, summarizeDeliveries } from '../../../../src/domain/deliveries';
 import { formatINR } from '../../../../src/domain/money';
 import { Customer, Order, Shift } from '../../../../src/domain/types';
 import { useCustomers } from '../../../../src/hooks/useCustomers';
 import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
 import { useOrdersByAgent } from '../../../../src/hooks/useOrders';
 import { useProducts } from '../../../../src/hooks/useProducts';
+import { useSettings } from '../../../../src/hooks/useSettings';
 import { useTranslation } from '../../../../src/i18n';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { openDialer, openMapAddress } from '../../../../src/utils/whatsapp';
-
-const statusColors = {
-  pending: { backgroundColor: '#FEF3C7', color: '#92400E' },
-  delivered: { backgroundColor: '#D1FAE5', color: '#065F46' },
-  not_delivered: { backgroundColor: '#FEE2E2', color: '#991B1B' },
-};
 
 const shiftOptions = ['all', 'morning', 'evening'] as const;
 const statusTabs = ['pending', 'delivered'] as const;
@@ -43,10 +39,12 @@ export default function AgentTodayScreen() {
   const customersQuery = useCustomers();
   const productsQuery = useProducts();
   const holidaysQuery = useHolidaysOnDate(date);
+  const { data: settings } = useSettings();
   const [search, setSearch] = useState('');
   const [shift, setShift] = useState<Shift | 'all'>('all');
   const [tab, setTab] = useState<(typeof statusTabs)[number]>('pending');
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, DeliveryDraft | undefined>>({});
   const list = useRef<FlatList<Order>>(null);
 
   const queries = [ordersQuery, customersQuery, productsQuery, holidaysQuery];
@@ -80,7 +78,6 @@ export default function AgentTodayScreen() {
   function renderOrder({ item: order, index }: { item: Order; index: number }) {
     const customer = customerMap.get(order.customerId);
     const onVacation = vacationCustomers.has(order.customerId);
-    const badge = statusColors[order.status];
 
     return (
       <View>
@@ -88,55 +85,30 @@ export default function AgentTodayScreen() {
           <Text accessibilityRole="header" style={styles.sectionHeading}>{t('status_not_delivered')}</Text>
         )}
         <View style={[styles.card, order.status === 'delivered' && styles.cardDelivered]}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            activeOpacity={0.8}
-            onPress={() => router.push({ pathname: '/(agent)/today/[orderId]', params: { orderId: order.id } })}
-          >
-            <View style={styles.cardHeader}>
-              <View style={styles.customer}>
-                <Text style={styles.customerName}>{customer?.name ?? t('customer_name')}</Text>
-                {customer?.address ? (
-                  <AddressLine address={customer.address} landmark={customer.landmark} style={styles.addressRow} />
-                ) : null}
-                <Text style={styles.address}>{t(`shift_${order.shift}`)}{onVacation ? ` · ${t('on_vacation')}` : ''}</Text>
-              </View>
-              <View style={[styles.badge, { backgroundColor: badge.backgroundColor }]}>
-                <Text style={[styles.badgeText, { color: badge.color }]}>{t(`status_${order.status}`)}</Text>
-              </View>
-            </View>
-
-            <View style={styles.itemsBox}>
-              {order.items.map((item, index) => {
-                const product = productMap.get(item.productId);
-                const name = language === 'hi' ? product?.nameHi : product?.nameEn;
-                return (
-                  <View style={styles.row} key={`${item.productId}-${index}`}>
-                    <Text style={[styles.itemText, styles.customer]}>{name ?? item.productId}</Text>
-                    <Text style={styles.itemText}>
-                      {quantityFormat.format(item.quantity)}{product ? ` ${t(`unit_${product.unit}`)}` : ''}
-                    </Text>
-                  </View>
-                );
-              })}
-              <View style={styles.row}>
-                <Text style={styles.amount}>{t('order_amount')}</Text>
-                <Text style={styles.amount}>{formatINR(orderTotalPaise(order.items))}</Text>
-              </View>
-              {order.cashCollectedPaise ? (
-                <Text style={styles.cash}>{t('cash_collected')} · {formatINR(order.cashCollectedPaise)}</Text>
+          <View style={styles.cardHeader}>
+            <View style={styles.customer}>
+              <Text style={styles.customerName}>{customer?.name ?? t('customer_name')}</Text>
+              {customer?.address ? (
+                <AddressLine address={customer.address} landmark={customer.landmark} style={styles.addressRow} />
               ) : null}
+              <Text style={styles.address}>{t(`shift_${order.shift}`)}{onVacation ? ` · ${t('on_vacation')}` : ''}</Text>
             </View>
-          </TouchableOpacity>
-
-          {customer && (
-            <View style={styles.cardActions}>
-              <IconButton name="phone" label={t('call_customer')} disabled={!customer.phone} onPress={() => openDialer(customer.phone)} />
-              <IconButton name="pin" label={t('open_maps')} disabled={!customer.address} onPress={() => openMapAddress(customer.address, customer.landmark)} />
-              <IconButton name="vacation" label={t('add_vacation')} onPress={() => setSheet({ type: 'vacation', customer })} />
-              <IconButton name="add" label={t('add_extra_products')} prominent disabled={onVacation || customer.status === 'stopped'} onPress={() => setSheet({ type: 'add', customer, order })} />
-            </View>
-          )}
+            {customer && (
+              <View style={styles.cardActions}>
+                <IconButton name="phone" label={t('call_customer')} disabled={!customer.phone} onPress={() => openDialer(customer.phone)} />
+                <IconButton name="pin" label={t('open_maps')} disabled={!customer.address} onPress={() => openMapAddress(customer.address, customer.landmark)} />
+                <IconButton name="vacation" label={t('add_vacation')} onPress={() => setSheet({ type: 'vacation', customer })} />
+                <IconButton name="add" label={t('add_extra_products')} prominent disabled={onVacation || customer.status === 'stopped'} onPress={() => setSheet({ type: 'add', customer, order })} />
+              </View>
+            )}
+          </View>
+          <DeliveryOrderForm
+            order={order}
+            products={productMap}
+            canChangeQuantity={settings?.agentsCanChangeQty === true}
+            draft={drafts[order.id]}
+            onDraftChange={(draft) => setDrafts((previous) => ({ ...previous, [order.id]: draft }))}
+          />
         </View>
       </View>
     );
@@ -298,14 +270,9 @@ const styles = StyleSheet.create({
   customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   address: { fontSize: 13, color: '#475569', marginTop: 3 },
   addressRow: { marginTop: 4 },
-  badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
-  itemsBox: { gap: 5, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
-  itemText: { fontSize: 14, color: '#1E293B' },
   row: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   amount: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
-  cash: { fontSize: 13, color: '#047857', fontWeight: '600' },
-  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, marginTop: 5 },
+  cardActions: { width: 88, flexDirection: 'row', flexWrap: 'wrap' },
   actionText: { fontSize: 13, fontWeight: '700', color: '#1E40AF', textAlign: 'center' },
   disabled: { opacity: 0.5 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },

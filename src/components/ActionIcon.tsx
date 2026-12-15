@@ -4,6 +4,7 @@ const icons = {
   add: require('../../assets/actions/add.png'),
   vacation: require('../../assets/actions/vacation.png'),
   phone: require('../../assets/actions/phone.png'),
+  whatsapp: require('../../assets/actions/whatsapp.png'),
   pin: require('../../assets/actions/pin.png'),
   profile: require('../../assets/actions/profile.png'),
   edit: require('../../assets/actions/edit.png'),
@@ -15,6 +16,7 @@ type IconName = keyof typeof icons;
 
 const toneColors = {
   default: { foreground: '#1D4ED8', background: '#EFF6FF' },
+  whatsapp: { foreground: '#067451', background: '#E6F7EE' },
   warning: { foreground: '#92400E', background: '#FEF3C7' },
   danger: { foreground: '#B91C1C', background: '#FEE2E2' },
 };

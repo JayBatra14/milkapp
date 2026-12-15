@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentRepo, authRepo, billRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
 
@@ -10,6 +10,31 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('counts recorded bottles from completed deliveries and restricts pending adjustments to the owner', async () => {
+  const bottles = bottleRepo!;
+  const customerId = 'cust-1';
+  const [morning, evening] = (await orderRepo.getByAgent('agent-1', today()))
+    .filter((order) => order.customerId === customerId);
+  expect((await bottles.getBalances())[customerId]).toBeUndefined();
+
+  await authRepo.login('user-ramesh');
+  await orderRepo.update(morning.id, { status: 'delivered', bottlesGiven: 2 });
+  await expect(bottles.setPending(customerId, 1)).rejects.toThrow('Only the owner');
+  expect((await bottles.getBalances())[customerId]).toEqual({ given: 2, pending: 2 });
+
+  await authRepo.login('user-owner');
+  await expect(bottles.setPending(customerId, 2.5)).rejects.toThrow('whole number');
+  await expect(bottles.setPending(customerId, 3)).rejects.toThrow('bottles given');
+  await bottles.setPending(customerId, 1);
+  expect((await bottles.getBalances())[customerId]).toEqual({ given: 2, pending: 1 });
+
+  await authRepo.login('user-ramesh');
+  await orderRepo.update(evening.id, { status: 'delivered', bottlesGiven: 1 });
+  expect((await bottles.getBalances())[customerId]).toEqual({ given: 3, pending: 2 });
+  await orderRepo.update(evening.id, { status: 'pending' });
+  expect((await bottles.getBalances())[customerId]).toEqual({ given: 2, pending: 1 });
 });
 
 test('deleting an agent transfers assignments and pending orders while retaining delivery history', async () => {

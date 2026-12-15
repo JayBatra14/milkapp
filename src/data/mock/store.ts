@@ -23,6 +23,7 @@ export interface StoreState {
   products: Product[];
   productPrices: ProductPrice[];
   customers: Customer[];
+  returnedBottles?: Record<string, number>;
   standingOrders: StandingOrderLine[];
   holidays: CustomerHoliday[];
   leaves: AgentLeave[];
@@ -100,7 +101,7 @@ async function hydrate() {
 
 export async function resetStore(): Promise<void> {
   const allEvents: StoreEvent[] = [
-    'orders:changed', 'customers:changed', 'agents:changed',
+    'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
     'products:changed',
