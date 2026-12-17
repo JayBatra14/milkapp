@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
 import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
@@ -11,6 +11,50 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('bulk edits retain price snapshots, update issued bills, and roll back stale changes', async () => {
+  const repo = monthlyEntryRepo!;
+  const customerId = 'cust-1';
+  const month = prevMonthStart(today());
+  await authRepo.login('user-owner');
+  const order = (await repo.getOrders(customerId, month)).find((entry) => entry.status === 'delivered')!;
+  const item = order.items[0];
+  const original = await billRepo.issueForMonth(customerId, month);
+  const change = { date: order.date, shift: order.shift, productId: item.productId, previousQuantity: item.quantity, quantity: item.quantity + 1 };
+  const added = { ...change, productId: 'prod-4', previousQuantity: 0, quantity: 1 };
+  const price = (await productRepo.getCurrentPrice(added.productId, added.date))!;
+
+  await expect(repo.save(customerId, month, [added, { ...change, previousQuantity: 999 }])).rejects.toThrow('changed while');
+  expect(await orderRepo.getById(order.id)).toEqual(order);
+
+  await repo.save(customerId, month, [change, added]);
+  await repo.save(customerId, month, [change, added]);
+  expect((await orderRepo.getById(order.id))?.items).toEqual([
+    { ...item, quantity: change.quantity },
+    { productId: added.productId, unitPricePaise: price.pricePaise, quantity: 1 },
+  ]);
+  expect(await billRepo.getById(original.id)).toMatchObject({
+    subtotalPaise: original.subtotalPaise + item.unitPricePaise + price.pricePaise,
+  });
+});
+
+test('clearing a projected entry prevents regeneration and requires an owner session', async () => {
+  const repo = monthlyEntryRepo!;
+  const date = addDays(today(), 10);
+  const month = startOfMonth(date);
+  await authRepo.login('user-owner');
+  const customerId = 'cust-1';
+  const order = (await repo.getOrders(customerId, month)).find((entry) => entry.date === date && entry.shift === 'morning')!;
+  const item = order.items[0];
+  const change = { date, shift: order.shift, productId: item.productId, previousQuantity: item.quantity, quantity: 0 };
+  expect(await orderRepo.getByDateRange(date, date)).toEqual([]);
+  await authRepo.login('user-ramesh');
+  await expect(repo.save(customerId, month, [change])).rejects.toThrow('Only the owner');
+  await authRepo.login('user-owner');
+  await repo.save(customerId, month, [change]);
+  await demoRepo.generateOrders(date);
+  expect((await orderRepo.getByCustomer(customerId, date, date)).map((entry) => entry.shift)).toEqual(['evening']);
 });
 
 test('previews a future schedule without saving orders and excludes customers on holiday', async () => {

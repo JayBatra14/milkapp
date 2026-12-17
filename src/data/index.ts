@@ -14,6 +14,7 @@ import { mockBillRepo } from './mock/MockBillRepo';
 import { mockPaymentRepo } from './mock/MockPaymentRepo';
 import { mockNotificationRepo } from './mock/MockNotificationRepo';
 import { mockSettingsRepo } from './mock/MockSettingsRepo';
+import { mockMonthlyEntryRepo } from './mock/MockMonthlyEntryRepo';
 
 export const IS_MOCK = process.env.EXPO_PUBLIC_DATA_BACKEND !== 'supabase';
 
@@ -31,6 +32,7 @@ export const billRepo = IS_MOCK ? mockBillRepo : hosted.bills;
 export const paymentRepo = IS_MOCK ? mockPaymentRepo : hosted.payments;
 export const notificationRepo = IS_MOCK ? mockNotificationRepo : hosted.notifications;
 export const settingsRepo = IS_MOCK ? mockSettingsRepo : hosted.settings;
+export const monthlyEntryRepo = IS_MOCK ? mockMonthlyEntryRepo : null;
 
 import { emitter, delay, fastForwardToDate, resetStore } from './mock/store';
 import type { DemoRepo, StoreEvent } from './repositories';

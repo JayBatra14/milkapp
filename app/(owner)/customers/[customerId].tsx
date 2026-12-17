@@ -14,6 +14,7 @@ import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
+import { monthlyEntriesEnabled } from '../../../src/hooks/useMonthlyEntries';
 import { formatINR } from '../../../src/domain/money';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
@@ -171,6 +172,12 @@ export default function CustomerDetailScreen() {
                 <Text style={[styles.balanceAmount, { color: balance.data > 0 ? '#B91C1C' : '#047857' }]}>{formatINR(balance.data)}</Text>
               ) : <Text onPress={() => void balance.refetch()} style={styles.agentInfo}>{t('retry')}</Text>}
             </View>
+            {monthlyEntriesEnabled && (
+              <TouchableOpacity accessibilityRole="button" style={styles.editButton}
+                onPress={() => router.push({ pathname: '/(owner)/monthly-entry/[customerId]', params: { customerId: customer.id } })}>
+                <Text style={styles.addMiniBtnText}>{t('monthly_bulk_entry')} ›</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       >

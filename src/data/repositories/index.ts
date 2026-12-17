@@ -1,5 +1,6 @@
 import { DateString } from '../../domain/types';
 import type { BottleBalance } from '../../domain/bottles';
+import type { MonthlyEntryChange } from '../../domain/monthlyEntries';
 import {
   Agent, Product, ProductPrice, Customer, StandingOrderLine,
   CustomerHoliday, AgentLeave, Order, Bill, Payment, AppNotification,
@@ -96,6 +97,11 @@ export interface OrderRepo {
   update(id: string, patch: Partial<Order>): Promise<Order>;
   bulkCreate(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<Order[]>;
   delete(id: string): Promise<void>;
+}
+
+export interface MonthlyEntryRepo {
+  getOrders(customerId: string, month: DateString): Promise<Order[]>;
+  save(customerId: string, month: DateString, changes: readonly MonthlyEntryChange[]): Promise<void>;
 }
 
 export interface AgentPayoutRepo {

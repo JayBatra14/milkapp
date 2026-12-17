@@ -10,6 +10,7 @@ import {
 import { generateDailyOrders } from '../../domain/orderGeneration';
 import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
+import { entrySlotKey } from '../../domain/monthlyEntries';
 
 const STORAGE_KEY = 'dairy_ledger_mock_store_v1';
 const MOCK_DELAY_MS = 300;
@@ -28,6 +29,7 @@ export interface StoreState {
   holidays: CustomerHoliday[];
   leaves: AgentLeave[];
   orders: Order[];
+  suppressedOrderSlots?: Record<string, true>;
   payments: Payment[];
   agentPayouts?: AgentPayout[];
   bills: Bill[];
@@ -135,7 +137,9 @@ export function reconcileOrdersForDate(state: StoreState, targetDate: DateString
     leaves: state.leaves,
     holidays: state.holidays,
     productPrices: state.productPrices,
-  }).filter((order) => activeAgents.has(order.agentId)).map((order) => [slot(order), order]));
+  }).filter((order) => activeAgents.has(order.agentId) &&
+    !state.suppressedOrderSlots?.[entrySlotKey(order.customerId, targetDate, order.shift)])
+    .map((order) => [slot(order), order]));
 
   const now = new Date().toISOString();
   const mayRefresh = targetDate >= today();
