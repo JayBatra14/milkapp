@@ -5,7 +5,9 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { buildSeedData } from '../../src/data/mock/seed';
 import { generateAndShareBillPdf } from '../../src/utils/pdf';
-import { openWhatsAppChat, shareBillViaWhatsApp } from '../../src/utils/whatsapp';
+import { buildInvoice } from '../../src/utils/invoice';
+import { renderInvoiceHtml } from '../../src/utils/invoiceHtml';
+import { openWhatsAppChat } from '../../src/utils/whatsapp';
 
 jest.mock('expo-file-system', () => ({
   File: jest.fn(),
@@ -27,6 +29,7 @@ const seed = buildSeedData();
 const bill = seed.bills[0];
 const customer = seed.customers.find((entry) => entry.id === bill.customerId)!;
 const settings = seed.settings;
+const invoice = buildInvoice({ bill, customer, settings, products: seed.products, language: 'en' });
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -40,7 +43,7 @@ test('writes the generated Android invoice PDF to the project cache before shari
   jest.mocked(Print.printToFileAsync).mockResolvedValue({ uri, base64, numberOfPages: 1 });
   jest.mocked(Sharing.isAvailableAsync).mockResolvedValue(true);
 
-  await generateAndShareBillPdf({ bill, customer, settings, productNames: {} });
+  await generateAndShareBillPdf(invoice, invoice.copy.invoice_select_whatsapp);
 
   const [options] = jest.mocked(Print.printToFileAsync).mock.calls[0];
   expect(options?.base64).toBe(true);
@@ -49,24 +52,34 @@ test('writes the generated Android invoice PDF to the project cache before shari
   expect(options?.html).toContain('upi%3A%2F%2Fpay');
   expect(File).toHaveBeenCalledWith(Paths.cache, 'invoice.pdf');
   expect(write).toHaveBeenCalledWith(base64, { encoding: 'base64' });
-  expect(Sharing.shareAsync).toHaveBeenCalledWith(shareUri, expect.objectContaining({ mimeType: 'application/pdf' }));
+  expect(Sharing.shareAsync).toHaveBeenCalledWith(shareUri, expect.objectContaining({
+    mimeType: 'application/pdf', dialogTitle: invoice.copy.invoice_select_whatsapp,
+  }));
 });
 
-test('opens a prefilled WhatsApp bill and falls back to the web link', async () => {
-  jest.mocked(Linking.openURL)
-    .mockRejectedValueOnce(new Error('WhatsApp unavailable'))
-    .mockResolvedValueOnce(true);
-
-  await shareBillViaWhatsApp({ bill, customer, settings });
-
-  expect(Linking.openURL).toHaveBeenNthCalledWith(
-    1, expect.stringContaining(`whatsapp://send?phone=91${customer.phone}&text=`),
-  );
-  expect(Linking.openURL).toHaveBeenNthCalledWith(
-    2, expect.stringContaining(`https://wa.me/91${customer.phone}?text=`),
-  );
-  const [webLink] = jest.mocked(Linking.openURL).mock.calls[1];
-  expect(decodeURIComponent(webLink)).toContain(customer.name);
+test('groups bill lines by product and day, counts distinct delivery dates, and retains recorded prices', () => {
+  const date = '2026-12-01';
+  const item = { date, shift: 'morning' as const, productId: 'prod-1', quantity: 1, unitPricePaise: 7600, lineTotalPaise: 7600 };
+  const invoice = buildInvoice({
+    customer: { ...customer, name: 'A & B <Dairy>' }, settings, products: seed.products, language: 'en',
+    bill: { ...bill, periodStart: date, periodEnd: '2026-12-31', items: [
+      item,
+      { ...item, shift: 'evening', unitPricePaise: 7700, lineTotalPaise: 7700 },
+      { ...item, productId: 'prod-2' },
+    ], totalDuePaise: -200 },
+  });
+  expect(invoice.sections).toHaveLength(2);
+  expect(invoice.sections[0].rows).toHaveLength(31);
+  expect(invoice.sections[0].rows[0].cells).toEqual(['01', '1', '1', '₹153.00']);
+  expect(invoice.sections[0].rows[1].cells).toEqual(['02', '-', '-', '-']);
+  expect(invoice.sections[0].rate).toContain('₹76.00–₹77.00');
+  expect(invoice.sections[1].columns).not.toContain('Evening');
+  expect(invoice.totals).toContainEqual(['Delivery days', '1']);
+  expect(invoice.balanceLabel).toBe('Credit balance');
+  expect(invoice.qrUrl).toBe('');
+  const html = renderInvoiceHtml(invoice);
+  expect(html.match(/<table>/g)).toHaveLength(4);
+  expect(html).toContain('A &amp; B &lt;Dairy&gt;');
 });
 
 test('opens a customer chat with no prefilled message and falls back to the web link', async () => {

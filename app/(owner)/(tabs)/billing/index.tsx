@@ -5,18 +5,28 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { IconButton } from '../../../../src/components/ActionIcon';
+import { useAgents } from '../../../../src/hooks/useAgents';
 import { useBills, useGenerateBill, useGenerateAllBills } from '../../../../src/hooks/useBills';
 import { useCustomers } from '../../../../src/hooks/useCustomers';
+import { useProducts } from '../../../../src/hooks/useProducts';
+import { useSettings } from '../../../../src/hooks/useSettings';
+import { useShareInvoice } from '../../../../src/hooks/useShareInvoice';
 import { today, prevMonthStart, nextMonthStart, formatMonthYear } from '../../../../src/domain/dates';
 import { formatINR } from '../../../../src/domain/money';
 import { useTranslation } from '../../../../src/i18n';
+import { buildInvoice } from '../../../../src/utils/invoice';
 
 export default function OwnerBillingScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [selectedMonth, setSelectedMonth] = useState(today());
 
   const { data: bills = [], isLoading: billsLoading } = useBills();
   const { data: customers = [] } = useCustomers();
+  const { data: settings } = useSettings();
+  const { data: products } = useProducts();
+  const { data: agents = [] } = useAgents();
+  const { share, sharingBillId } = useShareInvoice();
   const { mutate: generateBill, isPending: generatingSingle } = useGenerateBill();
   const { mutate: generateAll, isPending: generatingAll } = useGenerateAllBills();
 
@@ -200,12 +210,23 @@ export default function OwnerBillingScreen() {
                 <View style={styles.cardActions}>
                   {bill ? (
                     <>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, styles.viewBtn]}
+                      <IconButton
+                        name="view"
+                        label={`${t('view_bill')} · ${item.name}`}
                         onPress={() => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: bill.id } })}
-                      >
-                        <Text style={styles.viewBtnText}>📄 View & Share PDF</Text>
-                      </TouchableOpacity>
+                      />
+                      <IconButton
+                        name="whatsapp"
+                        tone="whatsapp"
+                        label={`${t('invoice_share_whatsapp')} · ${item.name}`}
+                        disabled={!settings || !products || !!sharingBillId}
+                        onPress={() => {
+                          if (!settings || !products) return;
+                          void share(buildInvoice({ bill, customer: item, settings, products, language,
+                            agentName: agents.find((agent) => agent.id === item.agentId)?.name }));
+                        }}
+                      />
+                      {sharingBillId === bill.id && <ActivityIndicator color="#145C62" />}
                       <TouchableOpacity
                         style={[styles.actionBtn, styles.regenBtn]}
                         onPress={() => handleGenerateSingle(item.id)}
@@ -276,13 +297,11 @@ const styles = StyleSheet.create({
   detailItem: { alignItems: 'center' },
   detailLabel: { fontSize: 11, color: '#64748B' },
   detailValue: { fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 2 },
-  cardActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   generateBtn: { backgroundColor: '#2563EB' },
   generateBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  viewBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
-  viewBtnText: { color: '#1E40AF', fontWeight: '700', fontSize: 13 },
-  regenBtn: { backgroundColor: '#F1F5F9', maxWidth: 80 },
+  regenBtn: { backgroundColor: '#F1F5F9', maxWidth: 80, marginLeft: 'auto' },
   regenBtnText: { color: '#475569', fontWeight: '600', fontSize: 13 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

@@ -1,240 +1,182 @@
-import React, { useState } from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert,
-} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { IconButton } from '../../../src/components/ActionIcon';
+import { useAgents } from '../../../src/hooks/useAgents';
 import { useBill } from '../../../src/hooks/useBills';
 import { useCustomer } from '../../../src/hooks/useCustomers';
-import { useSettings } from '../../../src/hooks/useSettings';
 import { useProducts } from '../../../src/hooks/useProducts';
-import { formatINR } from '../../../src/domain/money';
-import { formatDate } from '../../../src/domain/dates';
-import { generateAndShareBillPdf } from '../../../src/utils/pdf';
-import { shareBillViaWhatsApp } from '../../../src/utils/whatsapp';
+import { useSettings } from '../../../src/hooks/useSettings';
+import { useShareInvoice } from '../../../src/hooks/useShareInvoice';
 import { useTranslation } from '../../../src/i18n';
+import { buildInvoice, type Invoice } from '../../../src/utils/invoice';
 
 export default function BillDetailScreen() {
   const { t, language } = useTranslation();
-  const { billId } = useLocalSearchParams<{ billId: string }>();
-
-  const { data: bill, isLoading: billLoading, isError: billError, refetch: refetchBill } = useBill(billId ?? '');
-  const { data: customer, isLoading: customerLoading, isError: customerError, refetch: refetchCustomer } = useCustomer(bill?.customerId ?? '');
-  const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: refetchSettings } = useSettings();
-  const { data: products = [], isLoading: productsLoading } = useProducts();
-
-  const [sharingPdf, setSharingPdf] = useState(false);
-
-  const productMap = new Map(products.map((p) => [p.id, p]));
-  const productNames: Record<string, string> = {};
-  products.forEach((p) => {
-    productNames[p.id] = language === 'hi' ? p.nameHi : p.nameEn;
-  });
-
-  async function handleSharePdf() {
-    if (!bill || !customer || !settings) return;
-    try {
-      setSharingPdf(true);
-      await generateAndShareBillPdf({
-        bill,
-        customer,
-        settings,
-        productNames,
-      });
-    } catch (error) {
-      Alert.alert('Unable to share PDF', error instanceof Error ? error.message : 'Please try again.');
-    } finally {
-      setSharingPdf(false);
-    }
-  }
-
-  async function handleShareWhatsApp() {
-    if (!bill || !customer || !settings) return;
-    try {
-      await shareBillViaWhatsApp({ bill, customer, settings });
-    } catch (error) {
-      Alert.alert('Unable to open WhatsApp', error instanceof Error ? error.message : 'Please try again.');
-    }
-  }
-
-  if (billLoading || customerLoading || settingsLoading || productsLoading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
-      </View>
-    );
-  }
-
-  if (!bill || !customer || !settings) {
-    const hasError = billError || customerError || settingsError;
-
-    function retry() {
-      if (billError) void refetchBill();
-      if (customerError) void refetchCustomer();
-      if (settingsError) void refetchSettings();
-    }
-
-    return (
-      <SafeAreaView style={styles.center}>
-        <Text>{hasError ? 'Could not load bill details.' : 'Bill details are unavailable.'}</Text>
-        {hasError && <Text onPress={retry}>{t('retry')}</Text>}
-        <Text onPress={() => router.back()}>{t('back')}</Text>
-      </SafeAreaView>
-    );
-  }
+  const { billId = '' } = useLocalSearchParams<{ billId: string }>();
+  const bill = useBill(billId);
+  const customer = useCustomer(bill.data?.customerId ?? '');
+  const settings = useSettings();
+  const products = useProducts();
+  const agents = useAgents();
+  const { share, sharingBillId } = useShareInvoice();
+  const queries = [bill, customer, settings, products];
+  const invoice = bill.data && customer.data && settings.data && products.data ? buildInvoice({
+    bill: bill.data,
+    customer: customer.data,
+    settings: settings.data,
+    products: products.data,
+    language,
+    agentName: agents.data?.find((agent) => agent.id === customer.data?.agentId)?.name,
+  }) : undefined;
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Top Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>
-          <Text style={styles.backBtnText}>← {t('back')}</Text>
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Bill #{bill.id}</Text>
-        <View style={{ width: 60 }} />
+      <View style={styles.toolbar}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('back')} style={styles.back}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/(owner)/billing')}>
+          <Text style={styles.backText}>‹</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={[styles.title, styles.grow]}>{t('view_bill')}</Text>
+        {!!sharingBillId && <ActivityIndicator color="#145C62" />}
+        <IconButton name="whatsapp" tone="whatsapp" label={t('invoice_share_whatsapp')}
+          disabled={!invoice || !!sharingBillId} onPress={() => { if (invoice) void share(invoice); }} />
       </View>
-
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Bill Overview Card */}
-        <View style={styles.card}>
-          <Text style={styles.shopName}>🥛 {settings.shopName}</Text>
-          <Text style={styles.periodText}>
-            Billing Period: {formatDate(bill.periodStart)} to {formatDate(bill.periodEnd)}
-          </Text>
-
-          <View style={styles.divider} />
-
-          <Text style={styles.customerName}>{customer.name}</Text>
-          <Text style={styles.customerMeta}>📍 {customer.address}</Text>
-          <Text style={styles.customerMeta}>📞 {customer.phone}</Text>
-        </View>
-
-        {/* Action Buttons */}
-        <View style={styles.shareButtons}>
-          <TouchableOpacity
-            style={[styles.shareBtn, styles.pdfBtn]}
-            onPress={handleSharePdf}
-            disabled={sharingPdf}
-          >
-            {sharingPdf ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.shareBtnText}>Share PDF</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.shareBtn, styles.waBtn]}
-            onPress={handleShareWhatsApp}
-          >
-            <Text style={styles.shareBtnText}>Share on WhatsApp</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Itemised Table */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Itemised Deliveries ({bill.items.length})</Text>
-
-          {bill.items.map((it, idx) => {
-            const prod = productMap.get(it.productId);
-            const name = language === 'hi' ? prod?.nameHi : prod?.nameEn;
-
-            return (
-              <View key={`${it.date}-${it.shift}-${idx}`} style={styles.itemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemDate}>
-                    {formatDate(it.date)} • <Text style={{ textTransform: 'capitalize' }}>{it.shift}</Text>
-                  </Text>
-                  <Text style={styles.itemName}>
-                    {it.quantity} {prod?.unit} {name ?? it.productId}
-                  </Text>
-                </View>
-                <Text style={styles.itemPrice}>{formatINR(it.lineTotalPaise)}</Text>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Totals Summary */}
-        <View style={styles.card}>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Subtotal (Delivered items):</Text>
-            <Text style={styles.totalValue}>{formatINR(bill.subtotalPaise)}</Text>
-          </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Previous Balance Carried Forward:</Text>
-            <Text style={styles.totalValue}>{formatINR(bill.openingBalancePaise)}</Text>
-          </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Payments Received in Period:</Text>
-            <Text style={[styles.totalValue, { color: '#059669' }]}>
-              - {formatINR(bill.paymentsDuringPeriodPaise)}
-            </Text>
-          </View>
-
-          <View style={styles.grandTotalRow}>
-            <Text style={styles.grandTotalLabel}>Total Amount Due:</Text>
-            <Text style={styles.grandTotalValue}>{formatINR(bill.totalDuePaise)}</Text>
-          </View>
-
-          {/* UPI Payment Box */}
-          <View style={styles.upiBox}>
-            <Text style={styles.upiLabel}>Pay via UPI ID:</Text>
-            <Text style={styles.upiValue}>{settings.upiId}</Text>
-          </View>
-        </View>
-      </ScrollView>
+      {invoice ? <InvoicePreview invoice={invoice} /> : queries.some((query) => query.isLoading) ? (
+        <ActivityIndicator style={styles.message} size="large" color="#145C62" />
+      ) : queries.some((query) => query.isError) ? (
+        <Pressable accessibilityRole="button" style={styles.message}
+          onPress={() => void Promise.all(queries.filter((query) => query.isError).map((query) => query.refetch()))}>
+          <Text style={styles.meta}>{t('error')} · {t('retry')}</Text>
+        </Pressable>
+      ) : <Text style={styles.message}>{t('empty_state')}</Text>}
     </SafeAreaView>
   );
 }
 
+function InvoicePreview({ invoice }: { invoice: Invoice }) {
+  const { width, fontScale } = useWindowDimensions();
+  const { copy } = invoice;
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <View style={styles.paper}>
+        <View style={styles.invoiceHeader}>
+          <View style={styles.grow}>
+            <Text style={styles.eyebrow}>{copy.invoice_title}</Text>
+            <Text style={styles.shop}>{invoice.shop}</Text>
+            {!!invoice.shopContact && <Text style={styles.meta}>{invoice.shopContact}</Text>}
+          </View>
+          {!!invoice.qrUrl && (
+            <Pressable accessibilityRole="link" accessibilityLabel={copy.invoice_pay_upi} style={styles.qrBlock}
+              onPress={() => void Linking.openURL(invoice.upiUri).catch(() => undefined)}>
+              <Image source={{ uri: invoice.qrUrl }} style={styles.qr} />
+              <Text style={styles.payLabel}>{invoice.upiId}</Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.customerBlock}>
+          <Text style={styles.title}>{invoice.customer}</Text>
+          {!!invoice.customerContact && <Text style={styles.meta}>{invoice.customerContact}</Text>}
+          {!!invoice.agentName && <Text style={styles.meta}>{copy.customer_agent} · {invoice.agentName}</Text>}
+          <Text style={styles.name}>{invoice.period}</Text>
+          <Text style={styles.meta}>{invoice.periodDates}</Text>
+          <Text style={styles.meta}>{copy.invoice_reference} · {invoice.billId}</Text>
+          {!!invoice.issuedDate && <Text style={styles.meta}>{copy.invoice_date} · {invoice.issuedDate}</Text>}
+        </View>
+
+        {invoice.sections.map((section) => {
+          const split = width / fontScale >= (section.columns.length === 4 ? 560 : 440) && section.rows.length > 1;
+          const middle = Math.ceil(section.rows.length / 2);
+          return (
+            <View key={section.id} style={styles.section}>
+              <View style={styles.sectionTitle}>
+                <Text accessibilityRole="header" style={styles.name}>{section.name}</Text>
+                <Text style={styles.meta}>{section.rate}</Text>
+              </View>
+              <View style={styles.tables}>
+                <InvoiceTable columns={section.columns} rows={split ? section.rows.slice(0, middle) : section.rows} />
+                {split && <InvoiceTable columns={section.columns} rows={section.rows.slice(middle)} />}
+              </View>
+              <View style={styles.productTotal}>
+                <Text style={[styles.name, styles.grow]}>{copy.invoice_product_total} · {section.totalQuantity}</Text>
+                <Text style={styles.name}>{section.totalAmount}</Text>
+              </View>
+            </View>
+          );
+        })}
+        {!invoice.sections.length && <Text style={styles.meta}>{copy.invoice_no_deliveries}</Text>}
+
+        <View style={styles.summary}>
+          <Text accessibilityRole="header" style={styles.title}>{copy.invoice_summary}</Text>
+          {invoice.totals.map(([label, value]) => (
+            <View key={label} style={styles.summaryRow}>
+              <Text style={[styles.meta, styles.grow]}>{label}</Text>
+              <Text style={styles.summaryValue}>{value}</Text>
+            </View>
+          ))}
+          <View style={[styles.summaryRow, styles.balance]}>
+            <Text style={[styles.name, styles.grow]}>{invoice.balanceLabel}</Text>
+            <Text style={styles.name}>{invoice.balance}</Text>
+          </View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+function InvoiceTable({ columns, rows }: Pick<Invoice['sections'][number], 'columns' | 'rows'>) {
+  return (
+    <View style={styles.table}>
+      <View style={[styles.tableRow, styles.tableHeading]}>
+        {columns.map((column, index) => (
+          <Text key={column} style={[styles.cell, styles.tableLabel, index === 0 && styles.dayCell, index === columns.length - 1 && styles.amountCell]}>{column}</Text>
+        ))}
+      </View>
+      {rows.map((row, rowIndex) => (
+        <View key={row.date} style={[styles.tableRow, rowIndex % 2 === 1 && styles.striped]}>
+          {row.cells.map((cell, index) => (
+            <Text key={index} style={[styles.cell, index === 0 && styles.dayCell, index === row.cells.length - 1 && styles.amountCell]}>{cell}</Text>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
-  topBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
-  },
-  backBtnText: { fontSize: 16, color: '#2563EB', fontWeight: '600' },
-  topTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
-  scroll: { padding: 16, gap: 14 },
-  card: {
-    backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
-    borderWidth: 1, borderColor: '#E2E8F0',
-  },
-  shopName: { fontSize: 18, fontWeight: '800', color: '#1E3A8A' },
-  periodText: { fontSize: 13, color: '#64748B', marginTop: 4 },
-  divider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: 12 },
-  customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
-  customerMeta: { fontSize: 13, color: '#64748B', marginTop: 2 },
-  shareButtons: { flexDirection: 'row', gap: 10 },
-  shareBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
-  pdfBtn: { backgroundColor: '#2563EB' },
-  waBtn: { backgroundColor: '#059669' },
-  shareBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 12 },
-  itemRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
-  },
-  itemDate: { fontSize: 12, color: '#64748B' },
-  itemName: { fontSize: 14, fontWeight: '600', color: '#0F172A', marginTop: 2 },
-  itemPrice: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
-  totalLabel: { fontSize: 13, color: '#64748B' },
-  totalValue: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
-  grandTotalRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingTop: 12, marginTop: 8, borderTopWidth: 2, borderTopColor: '#2563EB',
-  },
-  grandTotalLabel: { fontSize: 16, fontWeight: '800', color: '#1E3A8A' },
-  grandTotalValue: { fontSize: 20, fontWeight: '800', color: '#1E3A8A' },
-  upiBox: {
-    marginTop: 14, backgroundColor: '#EFF6FF', borderRadius: 8, padding: 12,
-    alignItems: 'center', borderWidth: 1, borderColor: '#BFDBFE',
-  },
-  upiLabel: { fontSize: 12, color: '#1E40AF', fontWeight: '600' },
-  upiValue: { fontSize: 16, color: '#1E40AF', fontWeight: '800', marginTop: 2 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  safe: { flex: 1, backgroundColor: '#F1F5F6' },
+  grow: { flex: 1, minWidth: 0 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#D7E4E6' },
+  back: { width: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  backText: { fontSize: 28, color: '#145C62' },
+  title: { color: '#182B3B', fontSize: 17, fontWeight: '800' },
+  message: { margin: 20, alignSelf: 'center' },
+  scroll: { padding: 12 },
+  paper: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 14, gap: 16, borderRadius: 10, backgroundColor: '#fff', borderTopWidth: 4, borderTopColor: '#145C62' },
+  invoiceHeader: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingBottom: 10, borderBottomWidth: 1, borderColor: '#D7E4E6' },
+  eyebrow: { fontSize: 12, color: '#39717A', fontWeight: '700' },
+  shop: { fontSize: 22, color: '#124F55', fontWeight: '800', marginBottom: 4 },
+  meta: { fontSize: 12, color: '#435C69' },
+  qrBlock: { width: 88, alignItems: 'center' },
+  qr: { width: 76, height: 76 },
+  payLabel: { color: '#145C62', fontSize: 11, textAlign: 'center' },
+  customerBlock: { gap: 3 },
+  name: { color: '#124F55', fontSize: 14, fontWeight: '700' },
+  section: { gap: 4 },
+  sectionTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  tables: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  table: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: '#AABEC3' },
+  tableRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#AABEC3' },
+  tableHeading: { backgroundColor: '#E4EFEF' },
+  tableLabel: { fontWeight: '700', color: '#124F55' },
+  striped: { backgroundColor: '#F6F9FA' },
+  cell: { flex: 1, minWidth: 0, textAlign: 'center', paddingHorizontal: 4, paddingVertical: 4, fontSize: 12, color: '#182B3B', fontVariant: ['tabular-nums'] },
+  dayCell: { flex: 0.65 },
+  amountCell: { flex: 1.35, textAlign: 'right' },
+  productTotal: { flexDirection: 'row', gap: 8, padding: 6, backgroundColor: '#E4EFEF' },
+  summary: { gap: 5 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'space-between' },
+  summaryValue: { flexShrink: 1, textAlign: 'right', color: '#182B3B', fontWeight: '600' },
+  balance: { padding: 8, marginTop: 4, backgroundColor: '#E4EFEF', borderTopWidth: 2, borderColor: '#145C62' },
 });

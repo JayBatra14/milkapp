@@ -1,31 +1,4 @@
 import * as Linking from 'expo-linking';
-import { Bill, Customer, ShopSettings } from '../domain/types';
-import { formatINR } from '../domain/money';
-import { formatDate } from '../domain/dates';
-
-export async function shareBillViaWhatsApp({
-  bill,
-  customer,
-  settings,
-}: {
-  bill: Bill;
-  customer: Customer;
-  settings: ShopSettings;
-}): Promise<void> {
-  const message = `*${settings.shopName}* - Milk Bill
-Customer: *${customer.name}*
-Period: ${formatDate(bill.periodStart)} to ${formatDate(bill.periodEnd)}
-
-Current Bill: ${formatINR(bill.subtotalPaise)}
-Previous Due: ${formatINR(bill.openingBalancePaise)}
-Payments Made: ${formatINR(bill.paymentsDuringPeriodPaise)}
-*Total Due: ${formatINR(bill.totalDuePaise)}*
-
-Pay via UPI: *${settings.upiId}*
-Thank you for your patronage!`;
-
-  await openWhatsAppChat(customer.phone, message);
-}
 
 export function getWhatsAppNumber(phone: string): string | undefined {
   const value = phone.trim();

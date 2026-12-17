@@ -5,6 +5,7 @@ const icons = {
   vacation: require('../../assets/actions/vacation.png'),
   phone: require('../../assets/actions/phone.png'),
   whatsapp: require('../../assets/actions/whatsapp.png'),
+  view: require('../../assets/actions/view.png'),
   pin: require('../../assets/actions/pin.png'),
   profile: require('../../assets/actions/profile.png'),
   edit: require('../../assets/actions/edit.png'),
