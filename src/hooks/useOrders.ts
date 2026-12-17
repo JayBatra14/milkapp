@@ -3,6 +3,25 @@ import { orderRepo, subscribeToChanges } from '../data/index';
 import { Order, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
+export function useScheduledOrders(date: DateString) {
+  const client = useQueryClient();
+  const key = ['orders', 'schedule', date];
+  useEffect(() => subscribeToChanges(
+    ['orders:changed', 'customers:changed', 'products:changed', 'holidays:changed', 'leaves:changed', 'agents:changed'],
+    () => client.invalidateQueries({ queryKey: ['orders', 'schedule'] }),
+  ), [client]);
+  return useQuery({ queryKey: key, queryFn: () => orderRepo.getScheduledByDate(date) });
+}
+
+export function useOrdersInRange(start: DateString, end: DateString) {
+  const client = useQueryClient();
+  useEffect(() => subscribeToChanges('orders:changed', () => client.invalidateQueries({ queryKey: ['orders', 'range'] })), [client]);
+  return useQuery({
+    queryKey: ['orders', 'range', start, end],
+    queryFn: () => orderRepo.getByDateRange(start, end),
+  });
+}
+
 export function useOrdersByDate(date: DateString) {
   const qc = useQueryClient();
   useEffect(() => {

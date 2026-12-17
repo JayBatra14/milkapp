@@ -3,7 +3,7 @@ import type { BottleBalance } from '../../domain/bottles';
 import {
   Agent, Product, ProductPrice, Customer, StandingOrderLine,
   CustomerHoliday, AgentLeave, Order, Bill, Payment, AppNotification,
-  ShopSettings, User,
+  ShopSettings, User, AgentPayout,
 } from '../../domain/types';
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
@@ -86,6 +86,8 @@ export interface LeaveRepo {
 // ─── Order ─────────────────────────────────────────────────────────────────
 export interface OrderRepo {
   getByDate(date: DateString): Promise<Order[]>;
+  getScheduledByDate(date: DateString): Promise<Order[]>;
+  getByDateRange(start: DateString, end: DateString): Promise<Order[]>;
   getByAgent(agentId: string, date: DateString): Promise<Order[]>;
   getByAgentInRange(agentId: string, start: DateString, end: DateString): Promise<Order[]>;
   getByCustomer(customerId: string, start?: DateString, end?: DateString): Promise<Order[]>;
@@ -94,6 +96,11 @@ export interface OrderRepo {
   update(id: string, patch: Partial<Order>): Promise<Order>;
   bulkCreate(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<Order[]>;
   delete(id: string): Promise<void>;
+}
+
+export interface AgentPayoutRepo {
+  getByMonth(monthStart: DateString): Promise<AgentPayout[]>;
+  save(payout: AgentPayout): Promise<void>;
 }
 
 // ─── Bill ──────────────────────────────────────────────────────────────────
@@ -137,6 +144,7 @@ export interface SettingsRepo {
 }
 
 export type StoreEvent =
+  | 'agent-payouts:changed'
   | 'orders:changed'
   | 'customers:changed'
   | 'bottles:changed'

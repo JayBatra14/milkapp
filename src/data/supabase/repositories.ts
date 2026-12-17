@@ -223,6 +223,8 @@ async function signedInRole() {
 }
 
 export const orders: OrderRepo = {
+  getScheduledByDate: (date) => list('orders', [eq('date', date)]),
+  getByDateRange: (start, end) => list('orders', range('date', start, end)),
   async getByDate(date) {
     if (date === today()) await generateOrders(date);
     return list('orders',[eq('date',date)]);

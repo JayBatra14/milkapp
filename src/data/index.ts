@@ -2,6 +2,7 @@ import * as hosted from './supabase/repositories';
 import { subscribeHostedChanges } from './supabase/changes';
 import { mockAuthRepo } from './mock/MockAuthRepo';
 import { mockAgentRepo } from './mock/MockAgentRepo';
+import { mockAgentPayoutRepo } from './mock/MockAgentPayoutRepo';
 import { mockCustomerRepo } from './mock/MockCustomerRepo';
 import { mockBottleRepo } from './mock/MockBottleRepo';
 import { mockProductRepo } from './mock/MockProductRepo';
@@ -18,6 +19,7 @@ export const IS_MOCK = process.env.EXPO_PUBLIC_DATA_BACKEND !== 'supabase';
 
 export const authRepo = IS_MOCK ? mockAuthRepo : hosted.auth;
 export const agentRepo = IS_MOCK ? mockAgentRepo : hosted.agents;
+export const agentPayoutRepo = IS_MOCK ? mockAgentPayoutRepo : null;
 export const customerRepo = IS_MOCK ? mockCustomerRepo : hosted.customers;
 export const bottleRepo = IS_MOCK ? mockBottleRepo : null;
 export const productRepo = IS_MOCK ? mockProductRepo : hosted.products;

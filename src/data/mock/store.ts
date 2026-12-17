@@ -3,7 +3,7 @@ import EventEmitter from 'eventemitter3';
 import { buildSeedData } from './seed';
 import type { StoreEvent } from '../repositories';
 import {
-  Agent, Bill, Customer, CustomerHoliday, AgentLeave, Order,
+  Agent, AgentPayout, Bill, Customer, CustomerHoliday, AgentLeave, Order,
   Payment, Product, ProductPrice, AppNotification,
   ShopSettings, StandingOrderLine, User, DateString,
 } from '../../domain/types';
@@ -29,6 +29,7 @@ export interface StoreState {
   leaves: AgentLeave[];
   orders: Order[];
   payments: Payment[];
+  agentPayouts?: AgentPayout[];
   bills: Bill[];
   notifications: AppNotification[];
   currentUserId: string | null;
@@ -104,7 +105,7 @@ export async function resetStore(): Promise<void> {
     'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
-    'products:changed',
+    'products:changed', 'agent-payouts:changed',
   ];
   await setState(() => defaultState(), allEvents);
 }
@@ -113,47 +114,54 @@ export async function resetStore(): Promise<void> {
 export async function fastForwardToDate(targetDate: DateString): Promise<number> {
   let changed = 0;
   await setState((state) => {
-    const activeAgents = new Set(state.agents.filter((agent) => agent.isActive && !agent.isArchived).map((agent) => agent.id));
-    const slot = (order: Pick<Order, 'customerId' | 'shift'>) => `${order.customerId}|${order.shift}`;
-    const isRecurring = (order: Order) => order.date === targetDate &&
-      (order.generated ?? /^ord-\d+$/.test(order.id));
-    const desired = new Map(generateDailyOrders({
-      date: targetDate,
-      customers: state.customers,
-      standingOrders: state.standingOrders.filter((line) =>
-        state.products.some((product) => product.id === line.productId && product.isAvailable && !product.isArchived)),
-      leaves: state.leaves,
-      holidays: state.holidays,
-      productPrices: state.productPrices,
-    }).filter((order) => activeAgents.has(order.agentId)).map((order) => [slot(order), order]));
-
-    const now = new Date().toISOString();
-    const mayRefresh = targetDate >= today();
-    const orders = state.orders.flatMap((order) => {
-      if (!isRecurring(order)) return [order];
-      const next = desired.get(slot(order));
-      desired.delete(slot(order));
-      if (!mayRefresh || order.status !== 'pending' || order.scheduleLocked) return [order];
-      if (!next) {
-        changed++;
-        return [];
-      }
-
-      const items = next.items.map((item) => ({
-        ...item,
-        unitPricePaise: order.items.find((previous) => previous.productId === item.productId)?.unitPricePaise ?? item.unitPricePaise,
-      }));
-      if (order.agentId === next.agentId && JSON.stringify(items) === JSON.stringify(order.items)) return [order];
-      changed++;
-      return [{ ...order, ...next, items, updatedAt: now }];
-    });
-    for (const next of desired.values()) {
-      orders.push({ ...next, id: genId('ord'), status: 'pending', generated: true, createdAt: now, updatedAt: now });
-      changed++;
-    }
-    return changed ? { ...state, orders } : state;
+    const result = reconcileOrdersForDate(state, targetDate);
+    changed = result.changed;
+    return changed ? { ...state, orders: result.orders } : state;
   }, 'orders:changed');
   return changed;
+}
+
+export function reconcileOrdersForDate(state: StoreState, targetDate: DateString) {
+  let changed = 0;
+  const activeAgents = new Set(state.agents.filter((agent) => agent.isActive && !agent.isArchived).map((agent) => agent.id));
+  const slot = (order: Pick<Order, 'customerId' | 'shift'>) => `${order.customerId}|${order.shift}`;
+  const isRecurring = (order: Order) => order.date === targetDate &&
+    (order.generated ?? /^ord-\d+$/.test(order.id));
+  const desired = new Map(generateDailyOrders({
+    date: targetDate,
+    customers: state.customers,
+    standingOrders: state.standingOrders.filter((line) =>
+      state.products.some((product) => product.id === line.productId && product.isAvailable && !product.isArchived)),
+    leaves: state.leaves,
+    holidays: state.holidays,
+    productPrices: state.productPrices,
+  }).filter((order) => activeAgents.has(order.agentId)).map((order) => [slot(order), order]));
+
+  const now = new Date().toISOString();
+  const mayRefresh = targetDate >= today();
+  const orders = state.orders.flatMap((order) => {
+    if (!isRecurring(order)) return [order];
+    const next = desired.get(slot(order));
+    desired.delete(slot(order));
+    if (!mayRefresh || order.status !== 'pending' || order.scheduleLocked) return [order];
+    if (!next) {
+      changed++;
+      return [];
+    }
+
+    const items = next.items.map((item) => ({
+      ...item,
+      unitPricePaise: order.items.find((previous) => previous.productId === item.productId)?.unitPricePaise ?? item.unitPricePaise,
+    }));
+    if (order.agentId === next.agentId && JSON.stringify(items) === JSON.stringify(order.items)) return [order];
+    changed++;
+    return [{ ...order, ...next, items, updatedAt: now }];
+  });
+  for (const next of desired.values()) {
+    orders.push({ ...next, id: genId('ord'), status: 'pending', generated: true, createdAt: now, updatedAt: now });
+    changed++;
+  }
+  return { orders, changed };
 }
 
 export function delay(ms = MOCK_DELAY_MS): Promise<void> {

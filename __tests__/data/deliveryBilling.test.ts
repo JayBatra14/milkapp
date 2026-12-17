@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
 
@@ -10,6 +11,40 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('previews a future schedule without saving orders and excludes customers on holiday', async () => {
+  const date = addDays(today(), 10);
+  await holidayRepo.create({ customerId: 'cust-1', startDate: date, endDate: date });
+
+  const schedule = await orderRepo.getScheduledByDate(date);
+  expect(schedule.length).toBeGreaterThan(0);
+  expect(schedule.every((order) => order.date === date && order.customerId !== 'cust-1')).toBe(true);
+  expect(await orderRepo.getByDateRange(date, date)).toEqual([]);
+});
+
+test('summarizes delivered items at their snapshot prices and records daily and monthly agent payouts separately', async () => {
+  const date = today();
+  const month = startOfMonth(date);
+  const [order] = await orderRepo.getByAgent('agent-1', date);
+  await orderRepo.update(order.id, { status: 'delivered', items: [{ productId: 'prod-1', quantity: 1.5, unitPricePaise: 6125 }] });
+  const summary = summarizeAgentDeliveries(await orderRepo.getByDateRange(date, date)).get('agent-1');
+  expect(summary).toMatchObject({ completed: 1, valuePaise: 9188 });
+  expect(summary?.products.get('prod-1')).toEqual({ quantity: 1.5, valuePaise: 9188 });
+
+  const payouts = agentPayoutRepo!;
+  const daily = { agentId: 'agent-1', period: 'daily' as const, periodStart: date, amountPaise: 20000 };
+  const monthly = { ...daily, period: 'monthly' as const, periodStart: month, amountPaise: 60000 };
+  await authRepo.login('user-ramesh');
+  await expect(payouts.save(daily)).rejects.toThrow('Only the owner');
+
+  await authRepo.login('user-owner');
+  await payouts.save(daily);
+  await payouts.save(monthly);
+  const updatedDaily = { ...daily, amountPaise: 25000 };
+  await payouts.save(updatedDaily);
+  await expect(payouts.getByMonth(month)).resolves.toEqual(expect.arrayContaining([monthly, updatedDaily]));
+  expect(await payouts.getByMonth(month)).toHaveLength(2);
 });
 
 test('counts recorded bottles from completed deliveries and restricts pending adjustments to the owner', async () => {

@@ -6,6 +6,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { DashboardBottleCard } from '../../../../src/components/DashboardBottleCard';
+import { ScheduledProductsCalendar } from '../../../../src/components/ScheduledProductsCalendar';
+import { AgentDeliveryPayouts } from '../../../../src/components/AgentDeliveryPayouts';
 import { bottleTrackingEnabled } from '../../../../src/hooks/useBottles';
 import { useDashboard } from '../../../../src/hooks/useDashboard';
 import { useAgents } from '../../../../src/hooks/useAgents';
@@ -18,7 +20,7 @@ import { formatINR } from '../../../../src/domain/money';
 import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerDashboardScreen() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const currentDate = today();
 
   const { data: stats, isLoading, refetch, isRefetching } = useDashboard(currentDate);
@@ -192,22 +194,8 @@ export default function OwnerDashboardScreen() {
           })}
         </View>
 
-        {/* Product Quantities to Deliver Today */}
-        <Text style={styles.sectionTitle}>Product Quantities Scheduled</Text>
-        <View style={styles.card}>
-          {Object.entries(stats.productTotals).map(([prodId, qty]) => {
-            const prod = productMap.get(prodId);
-            const name = language === 'hi' ? prod?.nameHi : prod?.nameEn;
-            return (
-              <View key={prodId} style={styles.productRow}>
-                <Text style={styles.productName}>{name ?? prodId}</Text>
-                <Text style={styles.productQty}>
-                  {qty} {prod?.unit}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        <ScheduledProductsCalendar products={productMap} />
+        <AgentDeliveryPayouts agents={agents} products={productMap} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -273,11 +261,5 @@ const styles = StyleSheet.create({
   progressBarTrack: { height: 7, backgroundColor: '#E2E8F0', borderRadius: 4, overflow: 'hidden' },
   progressBarFill: { height: '100%', backgroundColor: '#10B981', borderRadius: 4 },
   agentStatsText: { fontSize: 12, color: '#64748B', marginTop: 3, textAlign: 'right' },
-  productRow: {
-    flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
-  },
-  productName: { fontSize: 14, fontWeight: '600', color: '#334155' },
-  productQty: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

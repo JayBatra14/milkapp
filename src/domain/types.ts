@@ -24,6 +24,15 @@ export type ProductUnit = 'litre' | 'kg' | 'packet' | 'piece';
 export type LeaveStatus = 'pending' | 'approved' | 'rejected';
 export type BillStatus = 'draft' | 'issued' | 'paid' | 'partially_paid';
 export type PaymentMode = 'cash' | 'upi' | 'bank' | 'cheque';
+export type AgentPayoutPeriod = 'daily' | 'monthly';
+
+export interface AgentPayout {
+  agentId: string;
+  period: AgentPayoutPeriod;
+  /** Delivery date for daily payouts, first day of the month for monthly payouts. */
+  periodStart: DateString;
+  amountPaise: Paise;
+}
 
 export type NotificationType =
   | 'delivery_not_delivered'

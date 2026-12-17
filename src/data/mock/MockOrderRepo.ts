@@ -1,4 +1,4 @@
-import { getState, setState, delay, genId, fastForwardToDate } from './store';
+import { getState, setState, delay, genId, fastForwardToDate, reconcileOrdersForDate } from './store';
 import { Order, DateString } from '../../domain/types';
 import { OrderRepo, StoreEvent } from '../repositories/index';
 import { today } from '../../domain/dates';
@@ -13,6 +13,20 @@ export class MockOrderRepo implements OrderRepo {
     if (date === today()) await fastForwardToDate(date);
     const s = await getState();
     return JSON.parse(JSON.stringify(s.orders.filter((o) => o.date === date)));
+  }
+
+  async getScheduledByDate(date: DateString): Promise<Order[]> {
+    await delay();
+    const state = await getState();
+    const orders = state.orders.filter((order) => order.date === date);
+    const scheduled = date >= today() ? reconcileOrdersForDate({ ...state, orders }, date).orders : orders;
+    return JSON.parse(JSON.stringify(scheduled));
+  }
+
+  async getByDateRange(start: DateString, end: DateString): Promise<Order[]> {
+    await delay();
+    const state = await getState();
+    return JSON.parse(JSON.stringify(state.orders.filter((order) => order.date >= start && order.date <= end)));
   }
 
   async getByAgent(agentId: string, date: DateString): Promise<Order[]> {
