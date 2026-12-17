@@ -1,11 +1,22 @@
-import { getState, setState, delay, genId, fastForwardToDate, reconcileOrdersForDate } from './store';
+import { getState, setState, delay, genId, fastForwardToDate, reconcileOrdersForDate, type StoreState } from './store';
 import { Order, DateString } from '../../domain/types';
 import { OrderRepo, StoreEvent } from '../repositories/index';
 import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
 import { isBottleCount } from '../../domain/bottles';
+import { customerUnitPrice, findCustomerRate } from '../../domain/orderGeneration';
 
 const orderEvents: StoreEvent[] = ['orders:changed', 'bills:changed', 'payments:changed'];
+
+function priceNewItems(state: StoreState, order: Order, previous?: Order): Order {
+  if (!state.customerRates?.length) return order;
+  return { ...order, items: order.items.map((item) => {
+    if (previous?.items.some((existing) => existing.productId === item.productId) ||
+      !findCustomerRate(order.customerId, item.productId, order.date, state.customerRates ?? [])) return item;
+    const rate = customerUnitPrice(order.customerId, item.productId, order.date, state.productPrices, state.customerRates);
+    return rate === undefined ? item : { ...item, unitPricePaise: rate };
+  }) };
+}
 
 export class MockOrderRepo implements OrderRepo {
   async getByDate(date: DateString): Promise<Order[]> {
@@ -63,10 +74,11 @@ export class MockOrderRepo implements OrderRepo {
   async create(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>): Promise<Order> {
     await delay();
     const now = new Date().toISOString();
-    const order: Order = { ...data, id: genId('ord'), createdAt: now, updatedAt: now };
-    await setState((state) => refreshBills(
-      { ...state, orders: [...state.orders, order] }, order.customerId, order.date, now,
-    ), orderEvents);
+    let order!: Order;
+    await setState((state) => {
+      order = priceNewItems(state, { ...data, id: genId('ord'), createdAt: now, updatedAt: now });
+      return refreshBills({ ...state, orders: [...state.orders, order] }, order.customerId, order.date, now);
+    }, orderEvents);
     return JSON.parse(JSON.stringify(order));
   }
 
@@ -82,11 +94,11 @@ export class MockOrderRepo implements OrderRepo {
         (patch.shift !== undefined && patch.shift !== previous.shift) ||
         (patch.customerId !== undefined && patch.customerId !== previous.customerId);
       const itemsChanged = patch.items !== undefined && JSON.stringify(patch.items) !== JSON.stringify(previous.items);
-      updated = {
+      updated = priceNewItems(state, {
         ...previous, ...patch, id, updatedAt: now,
         ...(moved ? { generated: false } : {}),
         ...(itemsChanged ? { scheduleLocked: true } : {}),
-      };
+      }, previous);
       const next = {
         ...state,
         orders: state.orders.map((order) => order.id === id ? updated : order),
@@ -118,11 +130,14 @@ export class MockOrderRepo implements OrderRepo {
   async bulkCreate(data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<Order[]> {
     await delay();
     const now = new Date().toISOString();
-    const orders: Order[] = data.map((d) => ({ ...d, id: genId('ord'), createdAt: now, updatedAt: now }));
-    await setState((state) => orders.reduce(
-      (next, order) => refreshBills(next, order.customerId, order.date, now),
-      { ...state, orders: [...state.orders, ...orders] },
-    ), orderEvents);
+    let orders!: Order[];
+    await setState((state) => {
+      orders = data.map((entry) => priceNewItems(state, { ...entry, id: genId('ord'), createdAt: now, updatedAt: now }));
+      return orders.reduce(
+        (next, order) => refreshBills(next, order.customerId, order.date, now),
+        { ...state, orders: [...state.orders, ...orders] },
+      );
+    }, orderEvents);
     return JSON.parse(JSON.stringify(orders));
   }
 

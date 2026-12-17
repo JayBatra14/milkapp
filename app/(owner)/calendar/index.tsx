@@ -36,7 +36,6 @@ export default function OwnerCalendarScreen() {
   const selectableProducts = products.filter((product) => !product.isArchived);
   const selectedCustomerId = customerId || customers[0]?.id || '';
   const selectedAgentId = agentId || agents[0]?.id || '';
-  const { data: datePrices = [], isLoading: pricesLoading } = useCurrentPrices(selectedDate);
   const customerOrders = useOrdersByCustomer(mode === 'customer' ? selectedCustomerId : '', monthStart, monthEnd);
   const agentOrders = useOrdersByAgentInRange(mode === 'agent' ? selectedAgentId : '', monthStart, monthEnd);
   const { data: orders = [], isLoading, isError, refetch } = mode === 'customer' ? customerOrders : agentOrders;
@@ -52,6 +51,7 @@ export default function OwnerCalendarScreen() {
   const [orderShift, setOrderShift] = useState<Shift>('morning');
   const [orderStatus, setOrderStatus] = useState<DeliveryStatus>('delivered');
   const [orderProductId, setOrderProductId] = useState(selectableProducts[0]?.id ?? '');
+  const { data: datePrices = [], isLoading: pricesLoading } = useCurrentPrices(editingOrder?.date ?? selectedDate, editingOrder?.customerId ?? selectedCustomerId);
 
   const customerMap = new Map(customers.map((c) => [c.id, c]));
   const productMap = new Map(products.map((p) => [p.id, p]));

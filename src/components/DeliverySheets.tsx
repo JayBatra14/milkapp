@@ -47,7 +47,7 @@ export function AddProductsSheet({ customer, order, products, onClose, onCreated
   onCreated: () => void;
 }) {
   const { t, language } = useTranslation();
-  const prices = useCurrentPrices(order.date);
+  const prices = useCurrentPrices(order.date, customer.id);
   const createOrder = useCreateOrder();
   const saving = useRef(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});

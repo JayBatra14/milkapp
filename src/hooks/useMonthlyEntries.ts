@@ -13,7 +13,7 @@ export function useMonthlyEntries(customerId: string, month: DateString) {
   useEffect(() => {
     if (!monthlyEntriesEnabled || !ownerId) return;
     return subscribeToChanges(
-      ['orders:changed', 'customers:changed', 'products:changed', 'agents:changed', 'holidays:changed', 'leaves:changed'],
+      ['orders:changed', 'customers:changed', 'products:changed', 'customer-rates:changed', 'agents:changed', 'holidays:changed', 'leaves:changed'],
       () => client.invalidateQueries({ queryKey: ['orders', 'monthly-entry', ownerId, customerId] }),
     );
   }, [client, ownerId, customerId]);

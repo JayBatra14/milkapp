@@ -86,6 +86,13 @@ export interface ProductPrice {
   effectiveFrom: DateString;
 }
 
+export interface CustomerRate {
+  customerId: string;
+  productId: string;
+  effectiveFrom: DateString;
+  pricePaise: Paise | null;
+}
+
 export interface Customer {
   id: string;
   name: string;

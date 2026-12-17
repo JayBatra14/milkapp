@@ -59,17 +59,20 @@ export function useGenerateBill() {
 export function useGenerateAllBills() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ monthDate }: { monthDate: DateString }) => {
+    mutationFn: async ({ monthDate, customerIds }: { monthDate: DateString; customerIds?: string[] }) => {
       const customers = await customerRepo.getAll();
+      const selected = customerIds ? new Set(customerIds) : undefined;
       const results = [];
-      for (const customer of customers.filter((entry) => entry.status === 'active')) {
+      for (const customer of customers.filter((entry) => entry.status === 'active' && (!selected || selected.has(entry.id)))) {
         results.push(await billRepo.issueForMonth(customer.id, monthDate));
       }
       return results;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['bills'] });
-      qc.invalidateQueries({ queryKey: ['balance'] });
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['bills'] }),
+        qc.invalidateQueries({ queryKey: ['balance'] }),
+      ]);
     },
   });
 }

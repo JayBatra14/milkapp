@@ -5,7 +5,7 @@ import type { StoreEvent } from '../repositories';
 import {
   Agent, AgentPayout, Bill, Customer, CustomerHoliday, AgentLeave, Order,
   Payment, Product, ProductPrice, AppNotification,
-  ShopSettings, StandingOrderLine, User, DateString,
+  ShopSettings, StandingOrderLine, User, DateString, CustomerRate,
 } from '../../domain/types';
 import { generateDailyOrders } from '../../domain/orderGeneration';
 import { today } from '../../domain/dates';
@@ -23,6 +23,7 @@ export interface StoreState {
   agents: Agent[];
   products: Product[];
   productPrices: ProductPrice[];
+  customerRates?: CustomerRate[];
   customers: Customer[];
   returnedBottles?: Record<string, number>;
   standingOrders: StandingOrderLine[];
@@ -107,7 +108,7 @@ export async function resetStore(): Promise<void> {
     'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
-    'products:changed', 'agent-payouts:changed',
+    'products:changed', 'agent-payouts:changed', 'customer-rates:changed',
   ];
   await setState(() => defaultState(), allEvents);
 }
@@ -137,6 +138,7 @@ export function reconcileOrdersForDate(state: StoreState, targetDate: DateString
     leaves: state.leaves,
     holidays: state.holidays,
     productPrices: state.productPrices,
+    customerRates: state.customerRates,
   }).filter((order) => activeAgents.has(order.agentId) &&
     !state.suppressedOrderSlots?.[entrySlotKey(order.customerId, targetDate, order.shift)])
     .map((order) => [slot(order), order]));

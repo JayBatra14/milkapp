@@ -7,7 +7,7 @@ export function useScheduledOrders(date: DateString) {
   const client = useQueryClient();
   const key = ['orders', 'schedule', date];
   useEffect(() => subscribeToChanges(
-    ['orders:changed', 'customers:changed', 'products:changed', 'holidays:changed', 'leaves:changed', 'agents:changed'],
+    ['orders:changed', 'customers:changed', 'products:changed', 'customer-rates:changed', 'holidays:changed', 'leaves:changed', 'agents:changed'],
     () => client.invalidateQueries({ queryKey: ['orders', 'schedule'] }),
   ), [client]);
   return useQuery({ queryKey: key, queryFn: () => orderRepo.getScheduledByDate(date) });

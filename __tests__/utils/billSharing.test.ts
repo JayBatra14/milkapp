@@ -8,6 +8,8 @@ import { generateAndShareBillPdf } from '../../src/utils/pdf';
 import { buildInvoice } from '../../src/utils/invoice';
 import { renderInvoiceHtml } from '../../src/utils/invoiceHtml';
 import { openWhatsAppChat } from '../../src/utils/whatsapp';
+import { buildAgentBillSummary } from '../../src/domain/agentBillSummary';
+import { addDays } from '../../src/domain/dates';
 
 jest.mock('expo-file-system', () => ({
   File: jest.fn(),
@@ -32,6 +34,19 @@ const settings = seed.settings;
 const invoice = buildInvoice({ bill, customer, settings, products: seed.products, language: 'en' });
 
 afterEach(() => jest.restoreAllMocks());
+
+test('agent summary counts each assigned customer once and subtracts payments after the selected bill', () => {
+  const date = addDays(bill.periodEnd, 2);
+  const amount = 10000;
+  const summary = buildAgentBillSummary(customer.agentId, date, seed.customers, [bill], [
+    { id: 'later', customerId: customer.id, amountPaise: amount, mode: 'cash', date, allocations: [], createdAt: date },
+    { id: 'future', customerId: customer.id, amountPaise: amount, mode: 'cash', date: addDays(date, 1), allocations: [], createdAt: date },
+  ]);
+  expect(summary.rows).toHaveLength(seed.customers.filter((entry) => entry.agentId === customer.agentId).length);
+  expect(summary.rows.find((row) => row.customer.id === customer.id)).toMatchObject({ status: 'partial', lastPayment: date });
+  expect(summary.count).toBe(1);
+  expect(summary.pendingPaise).toBe(bill.totalDuePaise - amount);
+});
 
 test('writes the generated Android invoice PDF to the project cache before sharing', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');

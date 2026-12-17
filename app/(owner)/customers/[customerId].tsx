@@ -12,9 +12,11 @@ import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../..
 import { useCustomerBalance } from '../../../src/hooks/useBills';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
+import { CustomerRatesSheet } from '../../../src/components/CustomerRatesSheet';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
 import { monthlyEntriesEnabled } from '../../../src/hooks/useMonthlyEntries';
+import { customerRatesEnabled } from '../../../src/hooks/useCustomerRates';
 import { formatINR } from '../../../src/domain/money';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
@@ -34,6 +36,7 @@ export default function CustomerDetailScreen() {
 
   const updateCustomer = useUpdateCustomer();
   const [draft, setDraft] = useState<Pick<Customer, 'name' | 'phone' | 'address' | 'landmark' | 'agentId' | 'status'> | null>(null);
+  const [showRates, setShowRates] = useState(false);
   const editableFields = ['name', 'phone', 'address', 'landmark'] as const;
 
   const { mutate: createStandingOrder } = useCreateStandingOrder();
@@ -178,6 +181,11 @@ export default function CustomerDetailScreen() {
                 <Text style={styles.addMiniBtnText}>{t('monthly_bulk_entry')} ›</Text>
               </TouchableOpacity>
             )}
+            {customerRatesEnabled && (
+              <TouchableOpacity accessibilityRole="button" style={styles.editButton} onPress={() => setShowRates(true)}>
+                <Text style={styles.addMiniBtnText}>{t('customer_rates')} ›</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       >
@@ -252,6 +260,8 @@ export default function CustomerDetailScreen() {
         </TouchableOpacity>
 
       </CustomerDetail>
+
+      {showRates && <CustomerRatesSheet customer={customer} products={products} onClose={() => setShowRates(false)} />}
 
       {draft && (
         <DeliverySheet title={t('edit_customer')} onClose={() => { if (!updateCustomer.isPending) setDraft(null); }}>

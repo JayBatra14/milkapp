@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { productRepo, subscribeToChanges } from '../data/index';
+import { customerRateRepo, productRepo, subscribeToChanges } from '../data/index';
 import { Product, ProductPrice, DateString } from '../domain/types';
 import { today } from '../domain/dates';
 import { useEffect } from 'react';
@@ -25,16 +25,17 @@ export function useProduct(id: string) {
   });
 }
 
-export function useCurrentPrices(date: DateString = today()) {
+export function useCurrentPrices(date: DateString = today(), customerId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['prices'] });
-    return subscribeToChanges('products:changed', handler);
+    return subscribeToChanges(['products:changed', 'customer-rates:changed'], handler);
   }, [qc]);
 
   return useQuery({
-    queryKey: ['prices', date],
-    queryFn: () => productRepo.getAllCurrentPrices(date),
+    queryKey: ['prices', date, customerId],
+    queryFn: () => customerId && customerRateRepo
+      ? customerRateRepo.getEffectivePrices(customerId, date) : productRepo.getAllCurrentPrices(date),
   });
 }
 

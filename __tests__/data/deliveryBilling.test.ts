@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
 import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
@@ -11,6 +11,37 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('customer rates are owner-only, apply to new orders, and preserve existing prices when changed or cleared', async () => {
+  const rates = customerRateRepo!;
+  const customerId = 'cust-1';
+  const productId = 'prod-1';
+  const date = today();
+  const before = (await orderRepo.getByCustomer(customerId, date, date))[0];
+  const standard = (await productRepo.getCurrentPrice(productId, date))!.pricePaise;
+
+  await authRepo.login('user-ramesh');
+  await expect(rates.setRate(customerId, productId, 6800)).rejects.toThrow('Only the owner');
+  await authRepo.login('user-owner');
+  await rates.setRate(customerId, productId, 6800);
+  expect(await orderRepo.getById(before.id)).toEqual(before);
+  expect((await rates.getEffectivePrices('cust-2', date)).find((price) => price.productId === productId)?.pricePaise).toBe(standard);
+  expect((await rates.getEffectivePrices(customerId, addDays(date, -1))).find((price) => price.productId === productId)?.pricePaise).toBe(standard);
+
+  const future = addDays(date, 9);
+  await demoRepo.generateOrders(future);
+  const scheduled = await orderRepo.getByCustomer(customerId, future, future);
+  expect(scheduled.every((order) => order.items[0].unitPricePaise === 6800)).toBe(true);
+  expect(scheduled.length).toBeGreaterThan(0);
+  const input = { customerId, agentId: before.agentId, date, shift: 'morning' as const, status: 'pending' as const,
+    items: [{ productId, quantity: 1, unitPricePaise: standard }] };
+  const extra = await orderRepo.create(input);
+  expect(extra.items[0].unitPricePaise).toBe(6800);
+
+  await rates.setRate(customerId, productId, null);
+  expect((await orderRepo.create(input)).items[0].unitPricePaise).toBe(standard);
+  expect((await orderRepo.getById(extra.id))?.items[0].unitPricePaise).toBe(6800);
 });
 
 test('bulk edits retain price snapshots, update issued bills, and roll back stale changes', async () => {

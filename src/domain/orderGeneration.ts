@@ -1,6 +1,7 @@
 import {
   AgentLeave,
   Customer,
+  CustomerRate,
   CustomerHoliday,
   DateString,
   OrderItem,
@@ -17,6 +18,7 @@ export interface GenerateOrdersInput {
   leaves: AgentLeave[];
   holidays: CustomerHoliday[];
   productPrices: ProductPrice[];
+  customerRates?: CustomerRate[];
 }
 
 export interface OrderInput {
@@ -43,6 +45,20 @@ export function findEffectivePrice(productId: string, date: DateString, prices: 
       (!current || price.effectiveFrom >= current.effectiveFrom)) current = price;
   }
   return current;
+}
+
+export function findCustomerRate(customerId: string, productId: string, date: DateString, rates: readonly CustomerRate[]): CustomerRate | undefined {
+  let current: CustomerRate | undefined;
+  for (const rate of rates) {
+    if (rate.customerId === customerId && rate.productId === productId && rate.effectiveFrom <= date &&
+      (!current || rate.effectiveFrom >= current.effectiveFrom)) current = rate;
+  }
+  return current;
+}
+
+export function customerUnitPrice(customerId: string, productId: string, date: DateString, prices: ProductPrice[], rates: readonly CustomerRate[] = []) {
+  return findCustomerRate(customerId, productId, date, rates)?.pricePaise ??
+    findEffectivePrice(productId, date, prices)?.pricePaise;
 }
 
 /** Resolve effective agent for customer; redirects to substitute if on approved leave */
@@ -114,7 +130,7 @@ export function generateDailyOrders(input: GenerateOrdersInput): OrderInput[] {
     const items: OrderItem[] = activeLines.map((l) => ({
       productId: l.productId,
       quantity: l.quantity,
-      unitPricePaise: resolvePrice(l.productId, date, productPrices),
+      unitPricePaise: customerUnitPrice(customerId, l.productId, date, productPrices, input.customerRates) ?? 0,
     }));
 
     const agentId = resolveAgent(customer.agentId, date, leaves);

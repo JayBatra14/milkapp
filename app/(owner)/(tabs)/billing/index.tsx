@@ -113,6 +113,11 @@ export default function OwnerBillingScreen() {
         </TouchableOpacity>
       </View>
 
+      <TouchableOpacity accessibilityRole="button" style={styles.agentSummaryLink}
+        onPress={() => router.push({ pathname: '/(owner)/billing/agent-summary', params: { month: selectedMonth } })}>
+        <Text style={styles.monthNavText}>{t('agent_bill_summary')} ›</Text>
+      </TouchableOpacity>
+
       {/* Summary KPI Row */}
       <View style={styles.kpiRow}>
         <View style={styles.kpiBox}>
@@ -151,7 +156,7 @@ export default function OwnerBillingScreen() {
             return (
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.custName}>{item.name}</Text>
                     <Text style={styles.custPhone}>📞 {item.phone}</Text>
                   </View>
@@ -176,8 +181,14 @@ export default function OwnerBillingScreen() {
                       </Text>
                     </View>
                   ) : (
-                    <View style={[styles.statusBadge, { backgroundColor: '#F1F5F9' }]}>
-                      <Text style={[styles.statusText, { color: '#64748B' }]}>NOT GENERATED</Text>
+                    <View style={styles.generateGroup}>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${t('generate_bill')} · ${item.name}`}
+                        style={styles.generateSmall} onPress={() => handleGenerateSingle(item.id)} disabled={generatingSingle}>
+                        <Text style={styles.generateBtnText}>{t('bill_generate_short')}</Text>
+                      </TouchableOpacity>
+                      <View style={[styles.statusBadge, { backgroundColor: '#F1F5F9' }]}>
+                        <Text style={[styles.statusText, { color: '#64748B' }]}>{t('bill_not_generated')}</Text>
+                      </View>
                     </View>
                   )}
                 </View>
@@ -207,9 +218,8 @@ export default function OwnerBillingScreen() {
                   </View>
                 ) : null}
 
-                <View style={styles.cardActions}>
-                  {bill ? (
-                    <>
+                {bill && (
+                  <View style={styles.cardActions}>
                       <IconButton
                         name="view"
                         label={`${t('view_bill')} · ${item.name}`}
@@ -234,17 +244,8 @@ export default function OwnerBillingScreen() {
                       >
                         <Text style={styles.regenBtnText}>🔄 Update</Text>
                       </TouchableOpacity>
-                    </>
-                  ) : (
-                    <TouchableOpacity
-                      style={[styles.actionBtn, styles.generateBtn]}
-                      onPress={() => handleGenerateSingle(item.id)}
-                      disabled={generatingSingle}
-                    >
-                      <Text style={styles.generateBtnText}>⚡ {t('generate_bill')}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
+                  </View>
+                )}
               </View>
             );
           }}
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16,
     borderWidth: 1, borderColor: '#E2E8F0',
   },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   custName: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
   custPhone: { fontSize: 12, color: '#64748B', marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
@@ -299,7 +300,9 @@ const styles = StyleSheet.create({
   detailValue: { fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 2 },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  generateBtn: { backgroundColor: '#2563EB' },
+  agentSummaryLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  generateGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  generateSmall: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#2563EB' },
   generateBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   regenBtn: { backgroundColor: '#F1F5F9', maxWidth: 80, marginLeft: 'auto' },
   regenBtnText: { color: '#475569', fontWeight: '600', fontSize: 13 },

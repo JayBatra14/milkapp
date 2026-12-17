@@ -1,6 +1,6 @@
 import { addDays, eachDayOfPeriod, endOfMonth, isBetween, startOfMonth, today } from '../../domain/dates';
 import { entryCellKey, entryShifts, entrySlotKey, monthlyEntryQuantities, type MonthlyEntryChange } from '../../domain/monthlyEntries';
-import { findEffectivePrice, resolveAgent } from '../../domain/orderGeneration';
+import { customerUnitPrice, resolveAgent } from '../../domain/orderGeneration';
 import type { Customer, DateString, Order } from '../../domain/types';
 import type { MonthlyEntryRepo } from '../repositories';
 import { refreshBills } from './billingState';
@@ -60,9 +60,9 @@ function applyCell(
     return orders.map((order) => order.id === existing.id ? { ...order, items, scheduleLocked: true, updatedAt: now } : order);
   }
 
-  const price = findEffectivePrice(productId, date, state.productPrices);
-  if (!price) throw new Error(`No product price is set for ${date}.`);
-  const item = { productId, quantity, unitPricePaise: price.pricePaise };
+  const unitPricePaise = customerUnitPrice(customer.id, productId, date, state.productPrices, state.customerRates);
+  if (unitPricePaise === undefined) throw new Error(`No product price is set for ${date}.`);
+  const item = { productId, quantity, unitPricePaise };
   const status = date < currentDate ? 'delivered' : 'pending';
   const target = candidates.find((order) => order.status === status);
   if (target) return orders.map((order) => order.id === target.id ? {
