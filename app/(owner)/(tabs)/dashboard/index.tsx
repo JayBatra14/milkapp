@@ -12,8 +12,8 @@ import { bottleTrackingEnabled } from '../../../../src/hooks/useBottles';
 import { useDashboard } from '../../../../src/hooks/useDashboard';
 import { useAgents } from '../../../../src/hooks/useAgents';
 import { useProducts } from '../../../../src/hooks/useProducts';
-import { useLeavesOnDate } from '../../../../src/hooks/useLeaves';
-import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
+import { useLeaves } from '../../../../src/hooks/useLeaves';
+import { useHolidays } from '../../../../src/hooks/useHolidays';
 import { useNotifications } from '../../../../src/hooks/useNotifications';
 import { today, formatDate } from '../../../../src/domain/dates';
 import { formatINR } from '../../../../src/domain/money';
@@ -26,8 +26,8 @@ export default function OwnerDashboardScreen() {
   const { data: stats, isLoading, refetch, isRefetching } = useDashboard(currentDate);
   const { data: agents = [] } = useAgents();
   const { data: products = [] } = useProducts();
-  const { data: leavesToday = [] } = useLeavesOnDate(currentDate);
-  const { data: holidaysToday = [] } = useHolidaysOnDate(currentDate);
+  const leaves = useLeaves();
+  const holidays = useHolidays();
   const { data: notifications = [] } = useNotifications();
 
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
@@ -35,6 +35,11 @@ export default function OwnerDashboardScreen() {
   const agentMap = new Map(agents.map((a) => [a.id, a]));
   const productMap = new Map(products.map((p) => [p.id, p]));
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const approvedLeaves = (leaves.data ?? []).filter((leave) => leave.status === 'approved');
+  const agentsAway = new Set(approvedLeaves.filter((leave) => leave.startDate <= currentDate && leave.endDate >= currentDate).map((leave) => leave.agentId)).size;
+  const agentsUpcoming = new Set(approvedLeaves.filter((leave) => leave.startDate > currentDate).map((leave) => leave.agentId)).size;
+  const customersAway = new Set((holidays.data ?? []).filter((holiday) => holiday.startDate <= currentDate && holiday.endDate >= currentDate).map((holiday) => holiday.customerId)).size;
+  const customersUpcoming = new Set((holidays.data ?? []).filter((holiday) => holiday.startDate > currentDate).map((holiday) => holiday.customerId)).size;
 
   if (isLoading || !stats) {
     return (
@@ -69,7 +74,8 @@ export default function OwnerDashboardScreen() {
 
       <ScrollView
         contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />}
+        refreshControl={<RefreshControl refreshing={isRefetching || leaves.isRefetching || holidays.isRefetching}
+          onRefresh={() => void Promise.all([refetch(), leaves.refetch(), holidays.refetch()])} />}
       >
         {/* Quick Nav Row */}
         <View style={styles.quickNav}>
@@ -87,7 +93,7 @@ export default function OwnerDashboardScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/reports' as any)}>
             <Text style={styles.quickBtnIcon}>📈</Text>
-            <Text style={styles.quickBtnText}>Reports</Text>
+            <Text style={styles.quickBtnText}>{t('reports_title')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/calendar' as any)}>
             <Text style={styles.quickBtnIcon}>📅</Text>
@@ -149,24 +155,25 @@ export default function OwnerDashboardScreen() {
 
         {bottleTrackingEnabled && <DashboardBottleCard />}
 
-        {/* Exceptions & Alerts (Leaves / Holidays today) */}
         <View style={styles.alertRow}>
-          <View style={styles.alertCard}>
-            <Text style={styles.alertLabel}>🏖️ {t('agents_on_leave')}</Text>
-            <Text style={styles.alertValue}>{leavesToday.length}</Text>
-            {leavesToday.length > 0 ? (
-              <Text style={styles.alertSub}>
-                {leavesToday.map((l) => agentMap.get(l.agentId)?.name).join(', ')}
-              </Text>
-            ) : (
-              <Text style={styles.alertSub}>All agents on duty</Text>
-            )}
-          </View>
-          <View style={styles.alertCard}>
-            <Text style={styles.alertLabel}>🏝️ {t('customers_on_holiday')}</Text>
-            <Text style={styles.alertValue}>{holidaysToday.length}</Text>
-            <Text style={styles.alertSub}>Deliveries paused</Text>
-          </View>
+          <TouchableOpacity accessibilityRole="button" style={styles.alertCard} onPress={() => router.navigate('/(owner)/leaves')}>
+            <Text style={styles.alertLabel}>{t('agent_leave_schedule')} ›</Text>
+            {leaves.data ? (
+              <>
+                <Text style={styles.alertValue}>{t('absence_today_count', { count: agentsAway })}</Text>
+                <Text style={styles.alertSub}>{t('absence_upcoming_count', { count: agentsUpcoming })}</Text>
+              </>
+            ) : <Text style={styles.alertSub}>{t(leaves.isError ? 'error' : 'loading')}</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={styles.alertCard} onPress={() => router.push('/(owner)/customer-holidays')}>
+            <Text style={styles.alertLabel}>{t('customer_holidays')} ›</Text>
+            {holidays.data ? (
+              <>
+                <Text style={styles.alertValue}>{t('absence_today_count', { count: customersAway })}</Text>
+                <Text style={styles.alertSub}>{t('absence_upcoming_count', { count: customersUpcoming })}</Text>
+              </>
+            ) : <Text style={styles.alertSub}>{t(holidays.isError ? 'error' : 'loading')}</Text>}
+          </TouchableOpacity>
         </View>
 
         {/* Progress per Agent */}

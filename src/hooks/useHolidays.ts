@@ -3,6 +3,13 @@ import { holidayRepo, subscribeToChanges } from '../data/index';
 import { CustomerHoliday, DateString } from '../domain/types';
 import { useEffect } from 'react';
 
+export function useHolidays() {
+  const client = useQueryClient();
+  useEffect(() => subscribeToChanges('holidays:changed', () =>
+    client.invalidateQueries({ queryKey: ['holidays'] })), [client]);
+  return useQuery({ queryKey: ['holidays', 'all'], queryFn: () => holidayRepo.getAll() });
+}
+
 export function useHolidaysByCustomer(customerId: string) {
   const qc = useQueryClient();
   useEffect(() => {
@@ -34,7 +41,10 @@ export function useCreateHoliday() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Omit<CustomerHoliday, 'id'>) => holidayRepo.create(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['holidays'] }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['holidays'] }),
+      qc.invalidateQueries({ queryKey: ['orders'] }),
+    ]),
   });
 }
 
@@ -42,6 +52,9 @@ export function useDeleteHoliday() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => holidayRepo.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['holidays'] }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['holidays'] }),
+      qc.invalidateQueries({ queryKey: ['orders'] }),
+    ]),
   });
 }

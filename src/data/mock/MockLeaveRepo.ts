@@ -1,7 +1,28 @@
-import { getState, setState, delay, genId } from './store';
+import { getState, setState, delay, genId, type StoreState } from './store';
 import { AgentLeave, DateString } from '../../domain/types';
 import { LeaveRepo } from '../repositories/index';
 import { isBetween, today } from '../../domain/dates';
+
+function ordersForApprovedLeave(state: StoreState, leave: AgentLeave, substituteAgentId: string) {
+  if (leave.agentId === substituteAgentId ||
+    !state.agents.some((agent) => agent.id === substituteAgentId && agent.isActive && !agent.isArchived)) {
+    throw new Error('Choose another active agent as substitute.');
+  }
+  const overlap = state.leaves.filter((entry) => entry.status === 'approved' &&
+    entry.startDate <= leave.endDate && entry.endDate >= leave.startDate);
+  if (overlap.some((entry) => entry.agentId === substituteAgentId)) {
+    throw new Error('The substitute is already on leave during this period.');
+  }
+  if (overlap.some((entry) => entry.agentId === leave.agentId || entry.substituteAgentId === leave.agentId)) {
+    throw new Error('This leave overlaps an approved leave or substitute assignment for the requesting agent.');
+  }
+  const currentDate = today();
+  const now = new Date().toISOString();
+  return state.orders.map((order) =>
+    order.agentId === leave.agentId && order.status === 'pending' &&
+    order.date >= currentDate && isBetween(order.date, leave.startDate, leave.endDate)
+      ? { ...order, agentId: substituteAgentId, updatedAt: now } : order);
+}
 
 export class MockLeaveRepo implements LeaveRepo {
   async getAll(): Promise<AgentLeave[]> {
@@ -28,6 +49,22 @@ export class MockLeaveRepo implements LeaveRepo {
     await delay();
     const leave: AgentLeave = { ...data, id: genId('leave'), createdAt: today() };
     if (leave.endDate < leave.startDate) throw new Error('Leave end date must be on or after the start date.');
+    if (leave.status === 'approved') {
+      await setState((state) => {
+        if (!state.users.some((user) => user.id === state.currentUserId && user.role === 'owner')) {
+          throw new Error('Only the owner can add approved leave.');
+        }
+        if (!state.agents.some((agent) => agent.id === leave.agentId && agent.isActive && !agent.isArchived)) {
+          throw new Error('Choose an active agent.');
+        }
+        return {
+          ...state,
+          orders: ordersForApprovedLeave(state, leave, leave.substituteAgentId ?? ''),
+          leaves: [...state.leaves, leave],
+        };
+      }, ['leaves:changed', 'orders:changed']);
+      return JSON.parse(JSON.stringify(leave));
+    }
     await setState((state) => ({
       ...state,
       leaves: [...state.leaves, leave],
@@ -55,30 +92,11 @@ export class MockLeaveRepo implements LeaveRepo {
         return state;
       }
       if (leave.status !== 'pending') throw new Error('This leave request has already been reviewed.');
-      if (leave.agentId === substituteAgentId ||
-        !state.agents.some((agent) => agent.id === substituteAgentId && agent.isActive)) {
-        throw new Error('Choose another active agent as substitute.');
-      }
-      const overlap = state.leaves.filter((entry) => entry.status === 'approved' &&
-        entry.startDate <= leave.endDate && entry.endDate >= leave.startDate);
-      if (overlap.some((entry) => entry.agentId === substituteAgentId)) {
-        throw new Error('The substitute is already on leave during this period.');
-      }
-      if (overlap.some((entry) => entry.agentId === leave.agentId || entry.substituteAgentId === leave.agentId)) {
-        throw new Error('This leave overlaps an approved leave or substitute assignment for the requesting agent.');
-      }
-
-      const currentDate = today();
-      const now = new Date().toISOString();
       approved = { ...leave, status: 'approved', substituteAgentId };
       return {
         ...state,
         leaves: state.leaves.map((entry) => entry.id === id ? approved : entry),
-        orders: state.orders.map((order) =>
-          order.agentId === leave.agentId && order.status === 'pending' &&
-          order.date >= currentDate && isBetween(order.date, leave.startDate, leave.endDate)
-            ? { ...order, agentId: substituteAgentId, updatedAt: now }
-            : order),
+        orders: ordersForApprovedLeave(state, leave, substituteAgentId),
       };
     }, ['leaves:changed', 'orders:changed']);
     return JSON.parse(JSON.stringify(approved));

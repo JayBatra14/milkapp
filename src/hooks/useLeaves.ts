@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { leaveRepo, subscribeToChanges } from '../data/index';
+import { IS_MOCK, leaveRepo, subscribeToChanges } from '../data/index';
 import { AgentLeave, DateString } from '../domain/types';
 import { useEffect } from 'react';
+
+export const ownerLeavesCanApproveOnCreate = IS_MOCK;
 
 export function useLeaves() {
   const qc = useQueryClient();
@@ -47,7 +49,12 @@ export function useRequestLeave() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Omit<AgentLeave, 'id' | 'createdAt'>) => leaveRepo.create(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['leaves'] }),
+    onSuccess: async (leave) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['leaves'] }),
+        ...(leave.status === 'approved' ? [qc.invalidateQueries({ queryKey: ['orders'] })] : []),
+      ]);
+    },
   });
 }
 

@@ -197,6 +197,7 @@ function activeOn(date: DateString): Filter[] {
 }
 
 export const holidays: HolidayRepo = {
+  getAll: () => list('holidays'),
   getByCustomer: (id) => list('holidays',[eq('customer_id',id)]),
   getActiveOnDate: (date) => list('holidays',activeOn(date)),
   create: (data) => insert('holidays',data,holidayEvents),

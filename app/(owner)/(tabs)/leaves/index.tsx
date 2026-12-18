@@ -8,12 +8,14 @@ import { router } from 'expo-router';
 import { useLeaves, useApproveLeave, useRejectLeave } from '../../../../src/hooks/useLeaves';
 import { useAgents } from '../../../../src/hooks/useAgents';
 import { AgentLeave } from '../../../../src/domain/types';
-import { formatDate } from '../../../../src/domain/dates';
+import { formatDate, today } from '../../../../src/domain/dates';
 import { useTranslation } from '../../../../src/i18n';
+import { IconButton } from '../../../../src/components/ActionIcon';
+import { OwnerAbsenceSheet } from '../../../../src/components/OwnerAbsenceSheet';
 
 export default function OwnerLeavesScreen() {
   const { t } = useTranslation();
-  const { data: leaves = [], isLoading } = useLeaves();
+  const { data: leaves = [], isLoading, isError, refetch } = useLeaves();
   const { data: agents = [] } = useAgents();
   const { mutate: approveLeave, isPending: approving } = useApproveLeave();
   const { mutate: rejectLeave } = useRejectLeave();
@@ -21,8 +23,13 @@ export default function OwnerLeavesScreen() {
   const [substituteModalVisible, setSubstituteModalVisible] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState<AgentLeave | null>(null);
   const [selectedSubstituteId, setSelectedSubstituteId] = useState<string>('');
+  const [adding, setAdding] = useState(false);
+  const [history, setHistory] = useState(false);
 
   const agentMap = new Map(agents.map((a) => [a.id, a]));
+  const date = today();
+  const visibleLeaves = leaves.filter((leave) => history || (leave.endDate >= date && leave.status !== 'rejected'))
+    .sort((a, b) => history ? b.startDate.localeCompare(a.startDate) : a.startDate.localeCompare(b.startDate));
 
   function handleOpenApprove(leave: AgentLeave) {
     setSelectedLeave(leave);
@@ -64,17 +71,28 @@ export default function OwnerLeavesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>
           <Text style={styles.backBtnText}>← {t('back')}</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>{t('leaves_title')}</Text>
-        <View style={{ width: 60 }} />
+        <Text style={styles.title}>{t('agent_leave_schedule')}</Text>
+        <IconButton name="add" label={t('add_agent_leave')} prominent onPress={() => setAdding(true)}
+          disabled={!agents.some((agent) => agent.isActive && !agent.isArchived)} />
+      </View>
+      <View style={styles.filters}>
+        {([false, true] as const).map((all) => (
+          <TouchableOpacity key={String(all)} accessibilityRole="button" accessibilityState={{ selected: history === all }}
+            style={[styles.filter, history === all && styles.selected]} onPress={() => setHistory(all)}>
+            <Text style={styles.filterText}>{t(all ? 'absence_all' : 'absence_current_upcoming')}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#2563EB" />
         </View>
+      ) : isError ? (
+        <Text accessibilityRole="button" style={styles.emptyText} onPress={() => void refetch()}>{t('error')} · {t('retry')}</Text>
       ) : (
         <FlatList
-          data={leaves}
+          data={visibleLeaves}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
@@ -107,16 +125,17 @@ export default function OwnerLeavesScreen() {
                         item.status === 'pending' && { color: '#92400E' },
                       ]}
                     >
-                      {item.status.toUpperCase()}
+                      {t(`leave_status_${item.status}`)}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.reason}>Reason: {item.reason}</Text>
+                {item.status === 'approved' && <Text style={styles.substituteText}>{t(item.endDate < date ? 'absence_past' : item.startDate > date ? 'absence_upcoming' : 'absence_current')}</Text>}
+                {!!item.reason && <Text style={styles.reason}>{item.reason}</Text>}
 
                 {substitute ? (
                   <Text style={styles.substituteText}>
-                    Substitute: <Text style={{ fontWeight: '700' }}>{substitute.name}</Text>
+                    {t('substitute_agent')} · <Text style={{ fontWeight: '700' }}>{substitute.name}</Text>
                   </Text>
                 ) : null}
 
@@ -140,10 +159,11 @@ export default function OwnerLeavesScreen() {
             );
           }}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No leave requests recorded.</Text>
+            <Text style={styles.emptyText}>{t('no_agent_leaves')}</Text>
           }
         />
       )}
+      {adding && <OwnerAbsenceSheet kind="agent" agents={agents} onClose={() => setAdding(false)} />}
 
       {/* Substitute Picker Modal */}
       <Modal visible={substituteModalVisible} transparent animationType="slide">
@@ -193,6 +213,10 @@ export default function OwnerLeavesScreen() {
 }
 
 const styles = StyleSheet.create({
+  filters: { flexDirection: 'row', gap: 8, padding: 12 },
+  filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 5, borderRadius: 8, backgroundColor: '#E2E8F0' },
+  selected: { backgroundColor: '#DBEAFE' },
+  filterText: { color: '#1D4ED8', fontWeight: '700' },
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

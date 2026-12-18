@@ -1,4 +1,4 @@
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 const icons = {
   add: require('../../assets/actions/add.png'),
@@ -9,6 +9,8 @@ const icons = {
   pin: require('../../assets/actions/pin.png'),
   profile: require('../../assets/actions/profile.png'),
   edit: require('../../assets/actions/edit.png'),
+  calendar: require('../../assets/tabs/calendar.png'),
+  rate: require('../../assets/actions/rate.png'),
   deactivate: require('../../assets/actions/deactivate.png'),
   delete: require('../../assets/actions/delete.png'),
 };
@@ -30,9 +32,10 @@ export function ActionIcon({ name, size = 18, color = '#1D4ED8' }: {
   return <Image accessible={false} source={icons[name]} style={{ width: size, height: size, tintColor: color }} />;
 }
 
-export function IconButton({ name, label, onPress, disabled = false, prominent = false, tone = 'default' }: {
+export function IconButton({ name, label, caption, onPress, disabled = false, prominent = false, tone = 'default' }: {
   name: IconName;
   label: string;
+  caption?: string;
   onPress: () => void;
   disabled?: boolean;
   prominent?: boolean;
@@ -40,11 +43,15 @@ export function IconButton({ name, label, onPress, disabled = false, prominent =
 }) {
   const { foreground, background } = toneColors[tone];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={styles.target}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={caption ? styles.captioned : styles.target}>
       {({ pressed }) => (
-        <View style={[styles.circle, { backgroundColor: prominent ? foreground : background }, pressed && styles.pressed, disabled && styles.disabled]}>
-          <ActionIcon name={name} color={prominent ? '#FFFFFF' : foreground} />
-        </View>
+        <>
+          <View style={[styles.circle, { backgroundColor: prominent ? foreground : background }, pressed && styles.pressed, disabled && styles.disabled]}>
+            <ActionIcon name={name} color={prominent ? '#FFFFFF' : foreground} />
+          </View>
+          {!!caption && <Text style={[styles.caption, { color: foreground }]}>{caption}</Text>}
+        </>
       )}
     </Pressable>
   );
@@ -52,6 +59,8 @@ export function IconButton({ name, label, onPress, disabled = false, prominent =
 
 const styles = StyleSheet.create({
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  captioned: { minWidth: 58, minHeight: 56, paddingHorizontal: 3, gap: 2, alignItems: 'center', justifyContent: 'center' },
+  caption: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   circle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.4 },

@@ -4,6 +4,11 @@ import { HolidayRepo } from '../repositories/index';
 import { isBetween } from '../../domain/dates';
 
 export class MockHolidayRepo implements HolidayRepo {
+  async getAll(): Promise<CustomerHoliday[]> {
+    await delay();
+    return JSON.parse(JSON.stringify((await getState()).holidays));
+  }
+
   async getByCustomer(customerId: string): Promise<CustomerHoliday[]> {
     await delay();
     const s = await getState();

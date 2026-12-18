@@ -1,22 +1,19 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Modal, TextInput, Alert, ActivityIndicator,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar } from 'react-native-calendars';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useUpdateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
-import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../../../src/hooks/useHolidays';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
 import { CustomerRatesSheet } from '../../../src/components/CustomerRatesSheet';
+import { IconButton } from '../../../src/components/ActionIcon';
 import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
 import { monthlyEntriesEnabled } from '../../../src/hooks/useMonthlyEntries';
 import { customerRatesEnabled } from '../../../src/hooks/useCustomerRates';
-import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
 import { Customer, Shift, StandingOrderLine } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
@@ -32,7 +29,6 @@ export default function CustomerDetailScreen() {
 
   const { data: customer, isLoading, isError, refetch } = useCustomer(customerId ?? '');
   const { data: standingOrders = [] } = useStandingOrdersByCustomer(customerId ?? '');
-  const { data: holidays = [] } = useHolidaysByCustomer(customerId ?? '');
   const { data: products = [] } = useProducts();
   const { data: agents = [] } = useAgents();
 
@@ -44,8 +40,6 @@ export default function CustomerDetailScreen() {
   const createStandingOrder = useCreateStandingOrder();
   const updateStandingOrder = useUpdateStandingOrder();
   const { mutate: deleteStandingOrder } = useDeleteStandingOrder();
-  const { mutate: createHoliday } = useCreateHoliday();
-  const { mutate: deleteHoliday } = useDeleteHoliday();
 
   const [soModalVisible, setSoModalVisible] = useState(false);
   const [editingRecurringOrder, setEditingRecurringOrder] = useState<StandingOrderLine>();
@@ -54,12 +48,6 @@ export default function CustomerDetailScreen() {
   const [soShift, setSoShift] = useState<Shift>('morning');
   const [soWeekdays, setSoWeekdays] = useState<number[]>([]);
 
-  // Add Holiday Modal state
-  const [holModalVisible, setHolModalVisible] = useState(false);
-  const [holStart, setHolStart] = useState(addDays(today(), 1));
-  const [holEnd, setHolEnd] = useState(addDays(today(), 3));
-  const [holNote, setHolNote] = useState('');
-  const [holCalendarTarget, setHolCalendarTarget] = useState<'start' | 'end' | null>(null);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
   const standingProducts = products.filter((product) => !product.isArchived || product.id === editingRecurringOrder?.productId);
@@ -93,27 +81,6 @@ export default function CustomerDetailScreen() {
     } catch (error) {
       Alert.alert(t('error'), error instanceof Error ? error.message : t('retry'));
     }
-  }
-
-  function handleAddHoliday() {
-    if (!holStart || !holEnd) {
-      Alert.alert('Required', 'Please select start and end dates.');
-      return;
-    }
-    createHoliday(
-      {
-        customerId: customerId!,
-        startDate: holStart,
-        endDate: holEnd,
-        note: holNote.trim() || undefined,
-      },
-      {
-        onSuccess: () => {
-          setHolModalVisible(false);
-          setHolNote('');
-        },
-      },
-    );
   }
 
   function saveCustomer() {
@@ -168,26 +135,22 @@ export default function CustomerDetailScreen() {
         onOpenBill={(billId) => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId } })}
         profileDetails={
           <View style={styles.profileDetails}>
-            <TouchableOpacity accessibilityRole="button" style={styles.editButton} onPress={() => setDraft({
-              name: customer.name, phone: customer.phone, address: customer.address, landmark: customer.landmark,
-              agentId: customer.agentId, status: customer.status,
-            })}>
-              <Text style={styles.addMiniBtnText}>{t('edit_customer')}</Text>
-            </TouchableOpacity>
             <Text style={styles.agentInfo}>
               {t('customer_agent')} · {assignedAgent?.name ?? t(customer.agentId ? 'assigned_agent_unavailable' : 'agent_unassigned')}
             </Text>
-            {monthlyEntriesEnabled && (
-              <TouchableOpacity accessibilityRole="button" style={styles.editButton}
-                onPress={() => router.push({ pathname: '/(owner)/monthly-entry/[customerId]', params: { customerId: customer.id } })}>
-                <Text style={styles.addMiniBtnText}>{t('monthly_bulk_entry')} ›</Text>
-              </TouchableOpacity>
-            )}
-            {customerRatesEnabled && (
-              <TouchableOpacity accessibilityRole="button" style={styles.editButton} onPress={() => setShowRates(true)}>
-                <Text style={styles.addMiniBtnText}>{t('customer_rates')} ›</Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.profileActions}>
+              <IconButton name="edit" label={t('edit_customer')} caption={t('edit')} onPress={() => setDraft({
+                name: customer.name, phone: customer.phone, address: customer.address, landmark: customer.landmark,
+                agentId: customer.agentId, status: customer.status,
+              })} />
+              {monthlyEntriesEnabled && (
+                <IconButton name="calendar" label={t('monthly_bulk_entry')} caption={t('bulk_entry_short')}
+                  onPress={() => router.push({ pathname: '/(owner)/monthly-entry/[customerId]', params: { customerId: customer.id } })} />
+              )}
+              {customerRatesEnabled && (
+                <IconButton name="rate" label={t('customer_rates')} caption={t('customer_rates_short')} onPress={() => setShowRates(true)} />
+              )}
+            </View>
           </View>
         }
       >
@@ -229,33 +192,6 @@ export default function CustomerDetailScreen() {
           })}
           {standingOrders.length === 0 ? (
             <Text style={styles.emptyNote}>{t('no_recurring_orders')}</Text>
-          ) : null}
-        </View>
-
-        {/* Holidays Section */}
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>🏖️ Customer Holidays</Text>
-            <TouchableOpacity style={styles.addMiniBtn} onPress={() => setHolModalVisible(true)}>
-              <Text style={styles.addMiniBtnText}>+ Add</Text>
-            </TouchableOpacity>
-          </View>
-
-          {holidays.map((h) => (
-            <View key={h.id} style={styles.itemRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemTitle}>
-                  {formatDate(h.startDate)} - {formatDate(h.endDate)}
-                </Text>
-                {h.note ? <Text style={styles.itemMeta}>{h.note}</Text> : null}
-              </View>
-              <TouchableOpacity onPress={() => deleteHoliday(h.id)}>
-                <Text style={{ color: '#EF4444', fontSize: 13, fontWeight: '600' }}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-          {holidays.length === 0 ? (
-            <Text style={styles.emptyNote}>No holidays scheduled.</Text>
           ) : null}
         </View>
 
@@ -350,103 +286,6 @@ export default function CustomerDetailScreen() {
         </DeliverySheet>
       )}
 
-      {/* Add Holiday Modal */}
-      <Modal visible={holModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Add Customer Holiday</Text>
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>From Date:</Text>
-                <TouchableOpacity
-                  style={[styles.input, { justifyContent: 'center' }]}
-                  onPress={() => setHolCalendarTarget('start')}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>📅 {holStart}</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B' }}>{formatDate(holStart)}</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>To Date:</Text>
-                <TouchableOpacity
-                  style={[styles.input, { justifyContent: 'center' }]}
-                  onPress={() => setHolCalendarTarget('end')}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>📅 {holEnd}</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B' }}>{formatDate(holEnd)}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <Text style={[styles.label, { marginTop: 10 }]}>Note (optional):</Text>
-            <TextInput style={styles.input} placeholder="e.g. Vacation" value={holNote} onChangeText={setHolNote} />
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setHolModalVisible(false)}>
-                <Text style={{ fontWeight: '600', color: '#334155' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleAddHoliday}>
-                <Text style={{ fontWeight: '700', color: '#fff' }}>Save</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Calendar Date Picker Modal for Holiday */}
-      <Modal
-        visible={holCalendarTarget !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setHolCalendarTarget(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { maxWidth: 360 }]}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <Text style={styles.modalTitle}>
-                {holCalendarTarget === 'start' ? 'Select From Date' : 'Select To Date'}
-              </Text>
-              <TouchableOpacity onPress={() => setHolCalendarTarget(null)}>
-                <Text style={{ fontSize: 18, color: '#64748B', padding: 4 }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-            <Calendar
-              current={holCalendarTarget === 'start' ? holStart : holEnd}
-              minDate={holCalendarTarget === 'end' ? holStart : today()}
-              onDayPress={(day) => {
-                if (holCalendarTarget === 'start') {
-                  setHolStart(day.dateString);
-                  if (holEnd < day.dateString) {
-                    setHolEnd(day.dateString);
-                  }
-                } else {
-                  setHolEnd(day.dateString);
-                }
-                setHolCalendarTarget(null);
-              }}
-              markedDates={{
-                [holCalendarTarget === 'start' ? holStart : holEnd]: {
-                  selected: true,
-                  selectedColor: '#2563EB',
-                },
-              }}
-              theme={{
-                todayTextColor: '#2563EB',
-                arrowColor: '#2563EB',
-                selectedDayBackgroundColor: '#2563EB',
-              }}
-            />
-            <TouchableOpacity
-              style={{ marginTop: 12, paddingVertical: 10, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#E2E8F0' }}
-              onPress={() => setHolCalendarTarget(null)}
-            >
-              <Text style={{ fontSize: 14, color: '#64748B', fontWeight: '600' }}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </>
   );
 }
@@ -457,7 +296,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2E8F0',
   },
   profileDetails: { gap: 6 },
-  editButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, backgroundColor: '#EFF6FF', borderRadius: 8 },
+  profileActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   agentInfo: { fontSize: 13, color: '#1D4ED8', fontWeight: '600' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
@@ -474,9 +313,6 @@ const styles = StyleSheet.create({
   deleteRecurringText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
   emptyNote: { fontSize: 13, color: '#94A3B8', marginTop: 6, fontStyle: 'italic' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A', marginBottom: 14 },
   label: { fontSize: 13, fontWeight: '600', color: '#475569', marginTop: 10, marginBottom: 6 },
   input: {
     borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,

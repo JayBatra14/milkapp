@@ -72,6 +72,7 @@ export interface StandingOrderRepo {
 
 // ─── Holiday ───────────────────────────────────────────────────────────────
 export interface HolidayRepo {
+  getAll(): Promise<CustomerHoliday[]>;
   getByCustomer(customerId: string): Promise<CustomerHoliday[]>;
   getActiveOnDate(date: DateString): Promise<CustomerHoliday[]>;
   create(data: Omit<CustomerHoliday, 'id'>): Promise<CustomerHoliday>;

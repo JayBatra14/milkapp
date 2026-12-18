@@ -14,6 +14,22 @@ beforeEach(async () => {
   await demoRepo.reset();
 });
 
+test('owner-added approved leave reroutes pending orders and preserves completed deliveries', async () => {
+  const date = today();
+  const [first, pending] = await orderRepo.getByAgent('agent-1', date);
+  const completed = await orderRepo.update(first.id, { status: 'delivered' });
+  const request = { agentId: 'agent-1', substituteAgentId: 'agent-2', startDate: date, endDate: date, status: 'approved' as const, reason: '' };
+  await authRepo.login('user-ramesh');
+  await expect(leaveRepo.create(request)).rejects.toThrow('Only the owner');
+  await authRepo.login('user-owner');
+
+  const leave = await leaveRepo.create(request);
+  expect(await leaveRepo.getActiveOnDate(date)).toContainEqual(leave);
+  expect(await orderRepo.getById(pending.id)).toMatchObject({ agentId: 'agent-2', status: 'pending' });
+  expect(await orderRepo.getById(completed.id)).toEqual(completed);
+  await expect(leaveRepo.create(request)).rejects.toThrow('overlaps');
+});
+
 test('editing a recurring order updates pending deliveries while keeping completed orders intact', async () => {
   const customerId = 'cust-1';
   const date = today();
