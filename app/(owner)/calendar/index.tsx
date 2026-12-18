@@ -12,6 +12,7 @@ import { useOrdersByAgentInRange, useOrdersByCustomer, useUpdateOrder } from '..
 import { useProducts, useCurrentPrices } from '../../../src/hooks/useProducts';
 import { useHolidaysByCustomer } from '../../../src/hooks/useHolidays';
 import { useBills } from '../../../src/hooks/useBills';
+import { deliveryPlanningEnabled, useDeliverySkips, useSetDeliverySkip } from '../../../src/hooks/useDeliveryPlanning';
 import { today, formatDate, startOfMonth, endOfMonth, isBetween, eachDayOfPeriod } from '../../../src/domain/dates';
 import { Order, Shift, DeliveryStatus } from '../../../src/domain/types';
 import { formatINR } from '../../../src/domain/money';
@@ -41,6 +42,9 @@ export default function OwnerCalendarScreen() {
   const { data: orders = [], isLoading, isError, refetch } = mode === 'customer' ? customerOrders : agentOrders;
   const { data: holidays = [] } = useHolidaysByCustomer(mode === 'customer' ? selectedCustomerId : '');
   const billsQuery = useBills();
+  const skips = useDeliverySkips(selectedDate);
+  const setSkipped = useSetDeliverySkip();
+  const skipped = skips.data?.some((entry) => entry.customerId === selectedCustomerId) ?? false;
   const { mutateAsync: updateOrder, isPending: updatingOrder } = useUpdateOrder();
 
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
@@ -96,6 +100,17 @@ export default function OwnerCalendarScreen() {
   }, [orders, holidays, monthStart, monthEnd, selectedDate]);
 
   const selectedDateOrders = orders.filter((o) => o.date === selectedDate);
+
+  function changeSkip() {
+    const apply = () => setSkipped.mutate({ customerId: selectedCustomerId, date: selectedDate, skipped: !skipped }, {
+      onError: (error) => Alert.alert(t('error'), error.message),
+    });
+    if (skipped) return apply();
+    Alert.alert(t('skip_deliveries'), t('skip_deliveries_confirm'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('skip_deliveries'), onPress: apply },
+    ]);
+  }
 
   function handleOpenEditOrder(order: Order) {
     setEditingOrder(order);
@@ -250,6 +265,13 @@ export default function OwnerCalendarScreen() {
             ) : null}
           </View>
 
+          {deliveryPlanningEnabled && mode === 'customer' && !!selectedCustomerId && selectedDate >= today() && (
+            <TouchableOpacity accessibilityRole="button" style={styles.skipButton}
+              disabled={setSkipped.isPending || skips.isLoading} onPress={changeSkip}>
+              <Text style={styles.skipText}>{t(skipped ? 'restore_deliveries' : 'skip_deliveries')}</Text>
+            </TouchableOpacity>
+          )}
+
           {selectedDateOrders.map((o) => (
             <TouchableOpacity
               key={o.id}
@@ -359,6 +381,8 @@ export default function OwnerCalendarScreen() {
 }
 
 const styles = StyleSheet.create({
+  skipButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, marginBottom: 8, backgroundColor: '#EFF6FF' },
+  skipText: { color: '#1D4ED8', fontWeight: '700' },
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

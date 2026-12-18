@@ -1,6 +1,7 @@
 import { addDays, eachDayOfPeriod, endOfMonth, isBetween, startOfMonth, today } from '../../domain/dates';
 import { entryCellKey, entryShifts, entrySlotKey, monthlyEntryQuantities, type MonthlyEntryChange } from '../../domain/monthlyEntries';
 import { customerUnitPrice, resolveAgent } from '../../domain/orderGeneration';
+import { isDeliverySkipped, visibleDeliveries } from '../../domain/deliveryPlanning';
 import type { Customer, DateString, Order } from '../../domain/types';
 import type { MonthlyEntryRepo } from '../repositories';
 import { refreshBills } from './billingState';
@@ -17,8 +18,8 @@ function requireOwner(state: StoreState, customerId: string) {
 
 function ordersOnDate(state: StoreState, customer: Customer, date: DateString, currentDate: DateString): Order[] {
   const orders = state.orders.filter((order) => order.customerId === customer.id && order.date === date);
-  if (date < currentDate) return orders;
-  return reconcileOrdersForDate({ ...state, customers: [customer], orders }, date).orders;
+  const scheduled = date < currentDate ? orders : reconcileOrdersForDate({ ...state, customers: [customer], orders }, date).orders;
+  return visibleDeliveries(scheduled, state.deliverySkips);
 }
 
 function applyCell(
@@ -101,6 +102,7 @@ export const mockMonthlyEntryRepo: MonthlyEntryRepo = {
 
       for (const change of changes) {
         const { date, shift, productId, quantity, previousQuantity } = change;
+        if (isDeliverySkipped(state.deliverySkips, customerId, date)) throw new Error('Restore this delivery day before editing its quantities.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date || !isBetween(date, start, end) ||
           !entryShifts.includes(shift) || !state.products.some((product) => product.id === productId) ||
           !Number.isFinite(quantity) || quantity < 0 || quantity > 1_000_000) {

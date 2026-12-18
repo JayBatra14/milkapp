@@ -5,8 +5,13 @@ import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
 import { isBottleCount } from '../../domain/bottles';
 import { customerUnitPrice, findCustomerRate } from '../../domain/orderGeneration';
+import { isDeliverySkipped, visibleDeliveries } from '../../domain/deliveryPlanning';
 
 const orderEvents: StoreEvent[] = ['orders:changed', 'bills:changed', 'payments:changed'];
+
+function requireUnskippedDate(state: StoreState, customerId: string, date: DateString) {
+  if (isDeliverySkipped(state.deliverySkips, customerId, date)) throw new Error('Deliveries are skipped for this customer on this date.');
+}
 
 function priceNewItems(state: StoreState, order: Order, previous?: Order): Order {
   if (!state.customerRates?.length) return order;
@@ -23,7 +28,7 @@ export class MockOrderRepo implements OrderRepo {
     await delay();
     if (date === today()) await fastForwardToDate(date);
     const s = await getState();
-    return JSON.parse(JSON.stringify(s.orders.filter((o) => o.date === date)));
+    return JSON.parse(JSON.stringify(visibleDeliveries(s.orders.filter((o) => o.date === date), s.deliverySkips)));
   }
 
   async getScheduledByDate(date: DateString): Promise<Order[]> {
@@ -31,43 +36,43 @@ export class MockOrderRepo implements OrderRepo {
     const state = await getState();
     const orders = state.orders.filter((order) => order.date === date);
     const scheduled = date >= today() ? reconcileOrdersForDate({ ...state, orders }, date).orders : orders;
-    return JSON.parse(JSON.stringify(scheduled));
+    return JSON.parse(JSON.stringify(visibleDeliveries(scheduled, state.deliverySkips)));
   }
 
   async getByDateRange(start: DateString, end: DateString): Promise<Order[]> {
     await delay();
     const state = await getState();
-    return JSON.parse(JSON.stringify(state.orders.filter((order) => order.date >= start && order.date <= end)));
+    return JSON.parse(JSON.stringify(visibleDeliveries(state.orders.filter((order) => order.date >= start && order.date <= end), state.deliverySkips)));
   }
 
   async getByAgent(agentId: string, date: DateString): Promise<Order[]> {
     await delay();
     if (date === today()) await fastForwardToDate(date);
     const s = await getState();
-    return JSON.parse(JSON.stringify(s.orders.filter((o) => o.agentId === agentId && o.date === date)));
+    return JSON.parse(JSON.stringify(visibleDeliveries(s.orders.filter((o) => o.agentId === agentId && o.date === date), s.deliverySkips)));
   }
 
   async getByAgentInRange(agentId: string, start: DateString, end: DateString): Promise<Order[]> {
     await delay();
     const s = await getState();
-    return JSON.parse(JSON.stringify(s.orders.filter(
+    return JSON.parse(JSON.stringify(visibleDeliveries(s.orders.filter(
       (order) => order.agentId === agentId && order.date >= start && order.date <= end,
-    )));
+    ), s.deliverySkips)));
   }
 
   async getByCustomer(customerId: string, start?: DateString, end?: DateString): Promise<Order[]> {
     await delay();
     const s = await getState();
     return JSON.parse(
-      JSON.stringify(s.orders.filter((o) => o.customerId === customerId &&
-        (!start || o.date >= start) && (!end || o.date <= end))),
+      JSON.stringify(visibleDeliveries(s.orders.filter((o) => o.customerId === customerId &&
+        (!start || o.date >= start) && (!end || o.date <= end)), s.deliverySkips)),
     );
   }
 
   async getById(id: string): Promise<Order | null> {
     await delay();
     const s = await getState();
-    const ord = s.orders.find((o) => o.id === id);
+    const ord = visibleDeliveries(s.orders.filter((o) => o.id === id), s.deliverySkips)[0];
     return JSON.parse(JSON.stringify(ord ?? null));
   }
 
@@ -76,6 +81,7 @@ export class MockOrderRepo implements OrderRepo {
     const now = new Date().toISOString();
     let order!: Order;
     await setState((state) => {
+      requireUnskippedDate(state, data.customerId, data.date);
       order = priceNewItems(state, { ...data, id: genId('ord'), createdAt: now, updatedAt: now });
       return refreshBills({ ...state, orders: [...state.orders, order] }, order.customerId, order.date, now);
     }, orderEvents);
@@ -90,6 +96,14 @@ export class MockOrderRepo implements OrderRepo {
     await setState((state) => {
       const previous = state.orders.find((order) => order.id === id);
       if (!previous) throw new Error(`Order ${id} not found`);
+      if (previous.status === 'pending') requireUnskippedDate(state, previous.customerId, previous.date);
+      const status = patch.status ?? previous.status;
+      const date = patch.date ?? previous.date;
+      const customerId = patch.customerId ?? previous.customerId;
+      if (status === 'pending' || (status === 'delivered' &&
+        (previous.status !== 'delivered' || date !== previous.date || customerId !== previous.customerId))) {
+        requireUnskippedDate(state, customerId, date);
+      }
       const moved = (patch.date !== undefined && patch.date !== previous.date) ||
         (patch.shift !== undefined && patch.shift !== previous.shift) ||
         (patch.customerId !== undefined && patch.customerId !== previous.customerId);
@@ -132,7 +146,10 @@ export class MockOrderRepo implements OrderRepo {
     const now = new Date().toISOString();
     let orders!: Order[];
     await setState((state) => {
-      orders = data.map((entry) => priceNewItems(state, { ...entry, id: genId('ord'), createdAt: now, updatedAt: now }));
+      orders = data.map((entry) => {
+        requireUnskippedDate(state, entry.customerId, entry.date);
+        return priceNewItems(state, { ...entry, id: genId('ord'), createdAt: now, updatedAt: now });
+      });
       return orders.reduce(
         (next, order) => refreshBills(next, order.customerId, order.date, now),
         { ...state, orders: [...state.orders, ...orders] },

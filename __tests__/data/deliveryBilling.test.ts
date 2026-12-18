@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo, standingOrderRepo } from '../../src/data';
+import { agentCustomerRepo, agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, deliveryPlanningRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo, standingOrderRepo } from '../../src/data';
 import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
 import { customerBalance } from '../../src/domain/billing';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
@@ -12,6 +12,66 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('the agent and owner share a saved route and the agent cannot change another route', async () => {
+  const planning = deliveryPlanningRepo!;
+  await authRepo.login('user-ramesh');
+  const initial = await planning.getRoute('agent-1');
+  expect(initial.length).toBeGreaterThan(1);
+  const reordered = [...initial].reverse().map((customer) => customer.id);
+  await planning.saveRoute('agent-1', reordered);
+  await expect(planning.saveRoute('agent-2', [])).rejects.toThrow('own route');
+  await expect(planning.saveRoute('agent-1', [reordered[0], reordered[0]])).rejects.toThrow('route has changed');
+  await authRepo.login('user-owner');
+  expect((await planning.getRoute('agent-1')).map((customer) => customer.id)).toEqual(reordered);
+  await planning.saveRoute('agent-1', initial.map((customer) => customer.id));
+  await authRepo.login('user-ramesh');
+  expect(await planning.getRoute('agent-1')).toEqual(initial);
+});
+
+test('a one-day skip pauses both shifts, prevents regeneration or new orders, and restores pending deliveries', async () => {
+  const planning = deliveryPlanningRepo!;
+  const date = today();
+  const customerId = 'cust-1';
+  const regular = await orderRepo.getByCustomer(customerId, date, date);
+  const morning = regular.find((order) => order.shift === 'morning')!;
+  const evening = regular.find((order) => order.shift === 'evening')!;
+  const completed = await orderRepo.update(morning.id, { status: 'delivered' });
+  await authRepo.login('user-ramesh');
+  await planning.setSkipped(customerId, date, true);
+  expect(await planning.getSkips(date)).toContainEqual({ customerId, date });
+  expect((await orderRepo.getByAgent('agent-1', date)).filter((order) => order.customerId === customerId)).toEqual([completed]);
+  expect(await orderRepo.getById(evening.id)).toBeNull();
+  await expect(orderRepo.update(evening.id, { status: 'delivered' })).rejects.toThrow('skipped');
+  await expect(orderRepo.create({ customerId, date, agentId: 'agent-1', shift: 'evening', status: 'pending', items: evening.items })).rejects.toThrow('skipped');
+
+  await authRepo.login('user-owner');
+  await planning.setSkipped(customerId, date, false);
+  expect(await orderRepo.getById(evening.id)).toEqual(evening);
+});
+
+test('an agent can skip an assigned customer’s future date before recurring orders are generated', async () => {
+  const planning = deliveryPlanningRepo!;
+  const customerId = 'cust-1';
+  const future = addDays(today(), 6);
+  await authRepo.login('user-ramesh');
+  await planning.setSkipped(customerId, future, true);
+  expect(await planning.getSkips(future)).toEqual([{ customerId, date: future }]);
+  await demoRepo.generateOrders(future);
+  expect(await orderRepo.getByCustomer(customerId, future, future)).toEqual([]);
+});
+
+test('customers added by an agent are assigned to that agent and blank names are numbered', async () => {
+  await authRepo.login('user-ramesh');
+  const input = { name: '', phone: '', address: 'Agra' };
+  const customers = await Promise.all([
+    agentCustomerRepo!.createForCurrentAgent(input),
+    agentCustomerRepo!.createForCurrentAgent(input),
+  ]);
+  expect(customers.map((customer) => customer.name).sort()).toEqual(['New customer 1', 'New customer 2']);
+  expect(customers.every((customer) => customer.agentId === 'agent-1')).toBe(true);
+  expect(await customerRepo.getByAgent('agent-1')).toEqual(expect.arrayContaining(customers));
 });
 
 test('agent payment history preserves legacy payouts and keeps same-day receipts separate', async () => {

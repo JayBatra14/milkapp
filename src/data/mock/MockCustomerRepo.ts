@@ -1,6 +1,6 @@
 import { getState, setState, delay, genId } from './store';
 import { Customer } from '../../domain/types';
-import { CustomerRepo } from '../repositories/index';
+import { AgentCustomerInput, CustomerRepo } from '../repositories/index';
 import { today } from '../../domain/dates';
 
 export class MockCustomerRepo implements CustomerRepo {
@@ -31,6 +31,32 @@ export class MockCustomerRepo implements CustomerRepo {
       return { ...prev, customers: [...prev.customers, customer] };
     }, 'customers:changed');
     return JSON.parse(JSON.stringify(customer));
+  }
+
+  async createForCurrentAgent(data: AgentCustomerInput): Promise<Customer> {
+    await delay();
+    let customer!: Customer;
+    await setState((state) => {
+      const user = state.users.find((entry) => entry.id === state.currentUserId && entry.role === 'agent');
+      const agent = state.agents.find((entry) => entry.id === user?.agentId && entry.isActive && !entry.isArchived);
+      if (!agent) throw new Error('Sign in as an active delivery agent.');
+      const address = data.address.trim();
+      if (!address) throw new Error('Enter the delivery address.');
+      let nextNumber = state.nextUnnamedCustomerNumber ?? 1;
+      let name = data.name.trim();
+      if (!name) {
+        const names = new Set(state.customers.map((entry) => entry.name.toLowerCase()));
+        while (names.has(`new customer ${nextNumber}`)) nextNumber++;
+        name = `New customer ${nextNumber++}`;
+      }
+      const date = today();
+      customer = {
+        id: genId('cust'), name, address, phone: data.phone.trim(), landmark: data.landmark?.trim() || undefined,
+        agentId: agent.id, status: 'active', openingBalancePaise: 0, openingBalanceDate: date, createdAt: date,
+      };
+      return { ...state, customers: [...state.customers, customer], nextUnnamedCustomerNumber: nextNumber };
+    }, 'customers:changed');
+    return { ...customer };
   }
 
   async update(id: string, patch: Partial<Customer>): Promise<Customer> {

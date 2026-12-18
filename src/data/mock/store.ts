@@ -5,12 +5,13 @@ import type { StoreEvent } from '../repositories';
 import {
   Agent, AgentPayout, Bill, Customer, CustomerHoliday, AgentLeave, Order,
   Payment, Product, ProductPrice, AppNotification,
-  ShopSettings, StandingOrderLine, User, DateString, CustomerRate,
+  ShopSettings, StandingOrderLine, User, DateString, CustomerRate, DeliverySkip,
 } from '../../domain/types';
 import { generateDailyOrders } from '../../domain/orderGeneration';
 import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
 import { entrySlotKey } from '../../domain/monthlyEntries';
+import { isDeliverySkipped } from '../../domain/deliveryPlanning';
 
 const STORAGE_KEY = 'dairy_ledger_mock_store_v1';
 const MOCK_DELAY_MS = 300;
@@ -25,6 +26,9 @@ export interface StoreState {
   productPrices: ProductPrice[];
   customerRates?: CustomerRate[];
   customers: Customer[];
+  nextUnnamedCustomerNumber?: number;
+  routeSequences?: Record<string, string[]>;
+  deliverySkips?: Record<string, DeliverySkip>;
   returnedBottles?: Record<string, number>;
   standingOrders: StandingOrderLine[];
   holidays: CustomerHoliday[];
@@ -108,7 +112,7 @@ export async function resetStore(): Promise<void> {
     'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
-    'products:changed', 'agent-payouts:changed', 'customer-rates:changed',
+    'products:changed', 'agent-payouts:changed', 'customer-rates:changed', 'delivery-planning:changed',
   ];
   await setState(() => defaultState(), allEvents);
 }
@@ -140,6 +144,7 @@ export function reconcileOrdersForDate(state: StoreState, targetDate: DateString
     productPrices: state.productPrices,
     customerRates: state.customerRates,
   }).filter((order) => activeAgents.has(order.agentId) &&
+    !isDeliverySkipped(state.deliverySkips, order.customerId, targetDate) &&
     !state.suppressedOrderSlots?.[entrySlotKey(order.customerId, targetDate, order.shift)])
     .map((order) => [slot(order), order]));
 
@@ -147,6 +152,7 @@ export function reconcileOrdersForDate(state: StoreState, targetDate: DateString
   const mayRefresh = targetDate >= today();
   const orders = state.orders.flatMap((order) => {
     if (!isRecurring(order)) return [order];
+    if (isDeliverySkipped(state.deliverySkips, order.customerId, order.date)) return [order];
     const next = desired.get(slot(order));
     desired.delete(slot(order));
     if (!mayRefresh || order.status !== 'pending' || order.scheduleLocked) return [order];

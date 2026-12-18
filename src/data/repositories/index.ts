@@ -4,7 +4,7 @@ import type { MonthlyEntryChange } from '../../domain/monthlyEntries';
 import {
   Agent, Product, ProductPrice, Customer, StandingOrderLine,
   CustomerHoliday, AgentLeave, Order, Bill, Payment, AppNotification,
-  ShopSettings, User, AgentPayout, CustomerRate, Paise,
+  ShopSettings, User, AgentPayout, CustomerRate, Paise, DeliverySkip,
 } from '../../domain/types';
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
@@ -35,6 +35,15 @@ export interface CustomerRepo {
   stop(id: string): Promise<Customer>;
   restart(id: string): Promise<Customer>;
   bulkAssignAgent(customerIds: string[], agentId: string): Promise<Customer[]>;
+}
+
+export type AgentCustomerInput = Pick<Customer, 'name' | 'address' | 'phone' | 'landmark'>;
+
+export interface DeliveryPlanningRepo {
+  getRoute(agentId: string): Promise<Customer[]>;
+  saveRoute(agentId: string, customerIds: string[]): Promise<void>;
+  getSkips(date: DateString): Promise<DeliverySkip[]>;
+  setSkipped(customerId: string, date: DateString, skipped: boolean): Promise<void>;
 }
 
 export interface CustomerRateRepo {
@@ -159,6 +168,7 @@ export interface SettingsRepo {
 }
 
 export type StoreEvent =
+  | 'delivery-planning:changed'
   | 'customer-rates:changed'
   | 'agent-payouts:changed'
   | 'orders:changed'

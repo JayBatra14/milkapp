@@ -45,6 +45,16 @@ export const en = {
 
   // Agent screens
   tab_today: 'Today',
+  delivery_route: 'Delivery route',
+  route_move_up: 'Move earlier',
+  route_move_down: 'Move later',
+  skip_today: 'Skip today',
+  delivery_day: 'Skip or restore a delivery day',
+  skip_deliveries: 'Skip deliveries for this day',
+  skip_deliveries_confirm: 'Pause all pending deliveries for this customer on the selected date?',
+  restore_deliveries: 'Restore deliveries',
+  skipped_today: 'Skipped today ({{count}})',
+  new_customer_default_name: 'Enter the delivery address. You can leave the name blank to use New customer 1, New customer 2, and so on.',
   tab_calendar: 'Calendar',
   tab_leave: 'Leave',
   tab_purchase: 'Purchase',

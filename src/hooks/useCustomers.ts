@@ -1,7 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customerRepo, subscribeToChanges } from '../data/index';
+import { agentCustomerRepo, customerRepo, subscribeToChanges } from '../data/index';
+import type { AgentCustomerInput } from '../data/repositories';
 import { Customer } from '../domain/types';
 import { useEffect } from 'react';
+
+export const agentCustomerCreationEnabled = agentCustomerRepo !== null;
+
+export function useCreateAgentCustomer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: AgentCustomerInput) => {
+      if (!agentCustomerRepo) throw new Error('Agent customer creation is unavailable.');
+      return agentCustomerRepo.createForCurrentAgent(data);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['customers'] }),
+  });
+}
 
 export function useCustomers() {
   const qc = useQueryClient();

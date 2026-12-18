@@ -131,6 +131,11 @@ export interface CustomerHoliday {
   note?: string;
 }
 
+export interface DeliverySkip {
+  customerId: string;
+  date: DateString;
+}
+
 export interface AgentLeave {
   id: string;
   agentId: string;

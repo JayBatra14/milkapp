@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconButton } from '../../../../src/components/ActionIcon';
+import { AgentCustomerSheet } from '../../../../src/components/AgentCustomerSheet';
 import { AddressLine } from '../../../../src/components/AddressLine';
 import { BottleCounts } from '../../../../src/components/BottleCounts';
 import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
 import { matchesCustomerSearch } from '../../../../src/domain/deliveries';
 import { useAgents } from '../../../../src/hooks/useAgents';
 import { bottleTrackingEnabled, useBottleBalances } from '../../../../src/hooks/useBottles';
-import { useCustomers } from '../../../../src/hooks/useCustomers';
+import { agentCustomerCreationEnabled, useCustomers } from '../../../../src/hooks/useCustomers';
 import { useTranslation } from '../../../../src/i18n';
 import { getWhatsAppNumber, openDialer, openMapAddress, openWhatsAppChat } from '../../../../src/utils/whatsapp';
 
@@ -19,6 +20,7 @@ export default function AgentCustomersScreen() {
   const agents = useAgents();
   const bottles = useBottleBalances();
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
   const agentNames = new Map(agents.data?.map((agent) => [agent.id, agent.name]));
   const visibleCustomers = (customers.data ?? [])
     .filter((customer) => matchesCustomerSearch(customer, search))
@@ -36,7 +38,10 @@ export default function AgentCustomersScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>{t('customers_title')}</Text>
+        <View style={styles.headerRow}>
+          <Text accessibilityRole="header" style={styles.title}>{t('customers_title')}</Text>
+          {agentCustomerCreationEnabled && <IconButton name="add" prominent label={t('add_customer')} onPress={() => setAdding(true)} />}
+        </View>
         <CustomerSearchInput value={search} onChangeText={setSearch} />
       </View>
       {customers.isLoading ? (
@@ -94,6 +99,11 @@ export default function AgentCustomersScreen() {
           )}
         />
       )}
+      {adding && <AgentCustomerSheet onClose={() => setAdding(false)} onCreated={(customer) => {
+        setAdding(false);
+        setSearch('');
+        router.push({ pathname: '/(agent)/customers/[customerId]', params: { customerId: customer.id } });
+      }} />}
     </SafeAreaView>
   );
 }
@@ -102,6 +112,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   title: { color: '#0F172A', fontSize: 24, fontWeight: '800' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   list: { padding: 16, gap: 10 },
   card: { gap: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -6,11 +6,13 @@ import { Calendar } from 'react-native-calendars';
 import { IconButton } from '../../../src/components/ActionIcon';
 import { AddressLine } from '../../../src/components/AddressLine';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
+import { DeliveryRouteSheet } from '../../../src/components/DeliveryRouteSheet';
 import { formatDate, formatMonthYear, startOfMonth, today } from '../../../src/domain/dates';
 import { formatINR, toPaise } from '../../../src/domain/money';
 import type { Agent, AgentPayout, AgentPayoutPeriod, PaymentMode } from '../../../src/domain/types';
 import { agentPayoutsEnabled, useAgentPayouts, useSaveAgentPayout } from '../../../src/hooks/useAgentPayouts';
 import { useAgent } from '../../../src/hooks/useAgents';
+import { deliveryPlanningEnabled } from '../../../src/hooks/useDeliveryPlanning';
 import { useTranslation } from '../../../src/i18n';
 import { openDialer } from '../../../src/utils/whatsapp';
 
@@ -23,6 +25,7 @@ export default function OwnerAgentProfile() {
   const agentQuery = useAgent(agentId);
   const payouts = useAgentPayouts(agentId);
   const [editor, setEditor] = useState<{ payout?: AgentPayout }>();
+  const [routeOpen, setRouteOpen] = useState(false);
   const agent = agentQuery.data;
   const currentMonth = startOfMonth(today());
   const history = [...(payouts.data ?? [])].sort((a, b) =>
@@ -60,6 +63,11 @@ export default function OwnerAgentProfile() {
                   <Text style={styles.title}>{agent.name}</Text>
                   {!!agent.area && <AddressLine address={agent.area} />}
                   {!!agent.phone && <Text style={styles.meta}>{agent.phone}</Text>}
+                  {deliveryPlanningEnabled && (
+                    <Pressable accessibilityRole="button" style={styles.routeButton} onPress={() => setRouteOpen(true)}>
+                      <Text style={styles.link}>{t('delivery_route')} ›</Text>
+                    </Pressable>
+                  )}
                 </View>
                 {agentPayoutsEnabled ? (
                   <>
@@ -99,6 +107,7 @@ export default function OwnerAgentProfile() {
           />
         )}
       {agent && editor && <AgentPaymentSheet agent={agent} payout={editor.payout} onClose={() => setEditor(undefined)} />}
+      {routeOpen && <DeliveryRouteSheet agentId={agentId} onClose={() => setRouteOpen(false)} />}
     </SafeAreaView>
   );
 }
@@ -220,4 +229,5 @@ const styles = StyleSheet.create({
   input: { minHeight: 44, justifyContent: 'center', padding: 9, color: '#0F172A', borderWidth: 1, borderColor: '#94A3B8', borderRadius: 8 },
   save: { minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1D4ED8' },
   saveText: { color: '#fff', fontWeight: '700' },
+  routeButton: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
 });
