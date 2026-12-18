@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
+import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo, standingOrderRepo } from '../../src/data';
 import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
 import { customerBalance } from '../../src/domain/billing';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
@@ -12,6 +12,23 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('editing a recurring order updates pending deliveries while keeping completed orders intact', async () => {
+  const customerId = 'cust-1';
+  const date = today();
+  const recurring = (await standingOrderRepo.getByCustomer(customerId)).find((order) => order.shift === 'morning')!;
+  const eveningRule = (await standingOrderRepo.getByCustomer(customerId)).find((order) => order.shift === 'evening')!;
+  const evening = (await orderRepo.getByCustomer(customerId, date, date)).find((order) => order.shift === 'evening')!;
+  const completed = await orderRepo.update(evening.id, { status: 'delivered' });
+
+  await standingOrderRepo.update(recurring.id, { quantity: 3.5 });
+  await standingOrderRepo.update(eveningRule.id, { quantity: 2.5 });
+
+  const orders = (await orderRepo.getByDate(date)).filter((order) => order.customerId === customerId);
+  expect(orders.find((order) => order.shift === 'morning')?.items[0].quantity).toBe(3.5);
+  expect(orders.find((order) => order.id === completed.id)).toEqual(completed);
+  expect((await standingOrderRepo.getByCustomer(customerId)).find((order) => order.id === recurring.id)).toEqual({ ...recurring, quantity: 3.5 });
 });
 
 test('customer profile entries add debt, credit advances and payments, and refresh an issued bill', async () => {

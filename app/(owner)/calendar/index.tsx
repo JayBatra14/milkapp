@@ -8,7 +8,7 @@ import { Calendar } from 'react-native-calendars';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCustomers } from '../../../src/hooks/useCustomers';
 import { useAgents } from '../../../src/hooks/useAgents';
-import { useOrdersByAgentInRange, useOrdersByCustomer, useUpdateOrder, useBulkCreateOrders } from '../../../src/hooks/useOrders';
+import { useOrdersByAgentInRange, useOrdersByCustomer, useUpdateOrder } from '../../../src/hooks/useOrders';
 import { useProducts, useCurrentPrices } from '../../../src/hooks/useProducts';
 import { useHolidaysByCustomer } from '../../../src/hooks/useHolidays';
 import { useBills } from '../../../src/hooks/useBills';
@@ -42,10 +42,7 @@ export default function OwnerCalendarScreen() {
   const { data: holidays = [] } = useHolidaysByCustomer(mode === 'customer' ? selectedCustomerId : '');
   const billsQuery = useBills();
   const { mutateAsync: updateOrder, isPending: updatingOrder } = useUpdateOrder();
-  const { mutateAsync: bulkCreateOrders, isPending: creatingOrder } = useBulkCreateOrders();
 
-  // Edit / Add Order Modal
-  const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderQty, setOrderQty] = useState('1');
   const [orderShift, setOrderShift] = useState<Shift>('morning');
@@ -100,15 +97,6 @@ export default function OwnerCalendarScreen() {
 
   const selectedDateOrders = orders.filter((o) => o.date === selectedDate);
 
-  function handleOpenAddOrder() {
-    setEditingOrder(null);
-    setOrderQty('1');
-    setOrderShift('morning');
-    setOrderStatus('delivered');
-    setOrderProductId(selectableProducts[0]?.id ?? '');
-    setEditModalVisible(true);
-  }
-
   function handleOpenEditOrder(order: Order) {
     setEditingOrder(order);
     const item = order.items[0];
@@ -116,70 +104,51 @@ export default function OwnerCalendarScreen() {
     setOrderShift(order.shift);
     setOrderStatus(order.status);
     setOrderProductId(item ? item.productId : selectableProducts[0]?.id ?? '');
-    setEditModalVisible(true);
   }
 
   function handleSaveOrder() {
+    const order = editingOrder;
+    if (!order || updatingOrder) return;
     const quantity = Number(orderQty.trim());
     if (!Number.isFinite(quantity) || quantity <= 0) {
       Alert.alert('Required', 'Please enter a valid quantity.');
       return;
     }
 
-    const previousItem = editingOrder?.items.find((item) => item.productId === orderProductId);
+    const previousItem = order.items.find((item) => item.productId === orderProductId);
     const unitPricePaise = previousItem?.unitPricePaise ?? priceMap.get(orderProductId);
     if (unitPricePaise === undefined) {
       Alert.alert('Price unavailable', 'Set a price effective on this delivery date.');
       return;
     }
     const item = { productId: orderProductId, quantity, unitPricePaise };
-    const previousItems = editingOrder?.items ?? [];
     const items = previousItem
-      ? previousItems.map((entry) => entry === previousItem ? item : entry)
-      : [...previousItems, item];
-    const customer = customerMap.get(editingOrder?.customerId ?? selectedCustomerId);
-    if (!customer) return;
+      ? order.items.map((entry) => entry === previousItem ? item : entry)
+      : [...order.items, item];
 
-    async function saveOrder() {
+    const saveOrder = async () => {
       try {
-        if (editingOrder) {
-          await updateOrder({
-            id: editingOrder.id,
-            patch: {
-              shift: orderShift,
-              status: orderStatus,
-              items,
-              cashCollectedPaise: orderStatus === 'delivered' ? editingOrder.cashCollectedPaise : 0,
-              deliveredAt: orderStatus === 'delivered'
-                ? editingOrder.deliveredAt ?? new Date().toISOString()
-                : undefined,
-              notDeliveredReason: orderStatus === 'not_delivered'
-                ? editingOrder.notDeliveredReason
-                : undefined,
-              notDeliveredNote: orderStatus === 'not_delivered'
-                ? editingOrder.notDeliveredNote
-                : undefined,
-            },
-          });
-        } else if (customer) {
-          await bulkCreateOrders([{
-            customerId: customer.id,
-            agentId: customer.agentId,
-            date: selectedDate,
+        await updateOrder({
+          id: order.id,
+          patch: {
             shift: orderShift,
             status: orderStatus,
             items,
-          }]);
-        }
-        setEditModalVisible(false);
+            cashCollectedPaise: orderStatus === 'delivered' ? order.cashCollectedPaise : 0,
+            deliveredAt: orderStatus === 'delivered' ? order.deliveredAt ?? new Date().toISOString() : undefined,
+            notDeliveredReason: orderStatus === 'not_delivered' ? order.notDeliveredReason : undefined,
+            notDeliveredNote: orderStatus === 'not_delivered' ? order.notDeliveredNote : undefined,
+          },
+        });
+        setEditingOrder(null);
       } catch (error) {
         Alert.alert('Unable to save order', error instanceof Error ? error.message : 'Please try again.');
       }
-    }
+    };
 
     const affectsIssuedBill = billsQuery.data?.some((bill) =>
-      bill.customerId === customer.id && bill.issuedAt && bill.periodEnd >= (editingOrder?.date ?? selectedDate));
-    if (affectsIssuedBill && (editingOrder?.status === 'delivered' || orderStatus === 'delivered')) {
+      bill.customerId === order.customerId && bill.issuedAt && bill.periodEnd >= order.date);
+    if (affectsIssuedBill && (order.status === 'delivered' || orderStatus === 'delivered')) {
       Alert.alert('Update issued bills?', 'Saving this delivery will recalculate affected bills and their carry-forward balances.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Save and update', onPress: saveOrder },
@@ -197,11 +166,7 @@ export default function OwnerCalendarScreen() {
           <Text style={styles.backBtnText}>← {t('back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{t('calendar_title')}</Text>
-        {mode === 'customer' && selectedCustomerId && selectedDate <= today() ? (
-          <TouchableOpacity style={styles.addBtn} onPress={handleOpenAddOrder}>
-            <Text style={styles.addBtnText}>+ Order</Text>
-          </TouchableOpacity>
-        ) : <View style={{ width: 60 }} />}
+        <View style={{ width: 60 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -317,12 +282,12 @@ export default function OwnerCalendarScreen() {
         </View>
       </ScrollView>
 
-      {/* Edit / Add Order Modal */}
-      <Modal visible={editModalVisible} transparent animationType="slide">
+      <Modal visible={!!editingOrder} transparent animationType="slide"
+        onRequestClose={() => { if (!updatingOrder) setEditingOrder(null); }}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>
-              {editingOrder ? 'Edit Past Order' : `Add Order for ${formatDate(selectedDate)}`}
+              {t('edit_delivery_order')}
             </Text>
 
             <Text style={styles.label}>Product:</Text>
@@ -377,11 +342,11 @@ export default function OwnerCalendarScreen() {
             </View>
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setEditModalVisible(false)}>
+              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} disabled={updatingOrder} onPress={() => setEditingOrder(null)}>
                 <Text style={{ fontWeight: '600', color: '#334155' }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleSaveOrder}
-                disabled={pricesLoading || billsQuery.isLoading || updatingOrder || creatingOrder}
+                disabled={pricesLoading || billsQuery.isLoading || updatingOrder}
               >
                 <Text style={{ fontWeight: '700', color: '#fff' }}>Save Order</Text>
               </TouchableOpacity>
@@ -402,8 +367,6 @@ const styles = StyleSheet.create({
   },
   backBtnText: { fontSize: 16, color: '#2563EB', fontWeight: '600' },
   title: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
-  addBtn: { backgroundColor: '#2563EB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  addBtnText: { color: '#fff', fontWeight: '600', fontSize: 13 },
   scroll: { padding: 16, gap: 12 },
   selectorCard: {
     backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12,

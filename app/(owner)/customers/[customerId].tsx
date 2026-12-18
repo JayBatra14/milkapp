@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
-import { useStandingOrdersByCustomer, useCreateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
+import { useStandingOrdersByCustomer, useCreateStandingOrder, useUpdateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
 import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../../../src/hooks/useHolidays';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
@@ -18,8 +18,13 @@ import { monthlyEntriesEnabled } from '../../../src/hooks/useMonthlyEntries';
 import { customerRatesEnabled } from '../../../src/hooks/useCustomerRates';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
-import { Customer, Shift } from '../../../src/domain/types';
+import { Customer, Shift, StandingOrderLine } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
+
+const weekdayNames = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
 
 export default function CustomerDetailScreen() {
   const { t, language } = useTranslation();
@@ -36,14 +41,15 @@ export default function CustomerDetailScreen() {
   const [showRates, setShowRates] = useState(false);
   const editableFields = ['name', 'phone', 'address', 'landmark'] as const;
 
-  const { mutate: createStandingOrder } = useCreateStandingOrder();
+  const createStandingOrder = useCreateStandingOrder();
+  const updateStandingOrder = useUpdateStandingOrder();
   const { mutate: deleteStandingOrder } = useDeleteStandingOrder();
   const { mutate: createHoliday } = useCreateHoliday();
   const { mutate: deleteHoliday } = useDeleteHoliday();
 
-  // Add Standing Order Modal state
   const [soModalVisible, setSoModalVisible] = useState(false);
-  const [soProduct, setSoProduct] = useState(products[0]?.id ?? 'prod-1');
+  const [editingRecurringOrder, setEditingRecurringOrder] = useState<StandingOrderLine>();
+  const [soProduct, setSoProduct] = useState('');
   const [soQty, setSoQty] = useState('1');
   const [soShift, setSoShift] = useState<Shift>('morning');
   const [soWeekdays, setSoWeekdays] = useState<number[]>([]);
@@ -56,32 +62,37 @@ export default function CustomerDetailScreen() {
   const [holCalendarTarget, setHolCalendarTarget] = useState<'start' | 'end' | null>(null);
 
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const standingProducts = products.filter((product) => !product.isArchived);
+  const standingProducts = products.filter((product) => !product.isArchived || product.id === editingRecurringOrder?.productId);
+  const savingRecurringOrder = createStandingOrder.isPending || updateStandingOrder.isPending;
   const agentMap = new Map(agents.map((a) => [a.id, a]));
 
-  function handleAddStandingOrder() {
-    if (!standingProducts.some((product) => product.id === soProduct) || !Number.isFinite(Number(soQty)) || Number(soQty) <= 0) {
-      Alert.alert('Required', 'Choose a product and enter a valid quantity.');
+  function openRecurringOrder(order?: StandingOrderLine) {
+    setEditingRecurringOrder(order);
+    setSoProduct(order?.productId ?? products.find((product) => !product.isArchived)?.id ?? '');
+    setSoQty(order ? String(order.quantity) : '1');
+    setSoShift(order?.shift ?? 'morning');
+    setSoWeekdays(order?.weekdays ?? []);
+    setSoModalVisible(true);
+  }
+
+  async function saveRecurringOrder() {
+    if (!customer || savingRecurringOrder) return;
+    const quantity = Number(soQty.trim().replace(',', '.'));
+    if (!standingProducts.some((product) => product.id === soProduct) || !Number.isFinite(quantity) || quantity <= 0) {
+      Alert.alert(t('error'), t('recurring_order_required'));
       return;
     }
-    createStandingOrder(
-      {
-        customerId: customerId!,
-        productId: soProduct,
-        quantity: parseFloat(soQty),
-        shift: soShift,
-        weekdays: soWeekdays,
-        isActive: true,
-      },
-      {
-        onSuccess: () => {
-          setSoModalVisible(false);
-          setSoQty('1');
-          setSoWeekdays([]);
-        },
-        onError: (error) => Alert.alert(t('error'), error.message),
-      },
-    );
+    const fields = { productId: soProduct, quantity, shift: soShift, weekdays: soWeekdays };
+    try {
+      if (editingRecurringOrder) {
+        await updateStandingOrder.mutateAsync({ id: editingRecurringOrder.id, patch: fields });
+      } else {
+        await createStandingOrder.mutateAsync({ ...fields, customerId: customer.id, isActive: true });
+      }
+      setSoModalVisible(false);
+    } catch (error) {
+      Alert.alert(t('error'), error instanceof Error ? error.message : t('retry'));
+    }
   }
 
   function handleAddHoliday() {
@@ -180,12 +191,11 @@ export default function CustomerDetailScreen() {
           </View>
         }
       >
-        {/* Standing Orders Section */}
         <View style={styles.card}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>📦 {t('standing_orders')}</Text>
-            <TouchableOpacity style={styles.addMiniBtn} onPress={() => { setSoProduct(standingProducts[0]?.id ?? ''); setSoModalVisible(true); }}>
-              <Text style={styles.addMiniBtnText}>+ Add</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{t('standing_orders')}</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('add_standing_order')} style={styles.addMiniBtn} onPress={() => openRecurringOrder()}>
+              <Text style={styles.addMiniBtnText}>+ {t('add')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -195,24 +205,30 @@ export default function CustomerDetailScreen() {
             const daysText =
               so.weekdays.length === 0
                 ? t('everyday')
-                : so.weekdays.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ');
+                : so.weekdays.map((d) => weekdayNames[language][d]).join(', ');
 
             return (
               <View key={so.id} style={styles.itemRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemTitle}>{name ?? so.productId}</Text>
                   <Text style={styles.itemMeta}>
-                    {so.quantity} {p?.unit} • <Text style={{ textTransform: 'capitalize' }}>{so.shift}</Text> • {daysText}
+                    {so.quantity}{p ? ` ${t(`unit_${p.unit}`)}` : ''} · {t(`shift_${so.shift}`)} · {daysText}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => deleteStandingOrder(so.id)}>
-                  <Text style={{ color: '#EF4444', fontSize: 13, fontWeight: '600' }}>Delete</Text>
-                </TouchableOpacity>
+                <View style={styles.recurringActions}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${t('edit_standing_order')} · ${name ?? so.productId}`}
+                    style={styles.recurringAction} onPress={() => openRecurringOrder(so)}>
+                    <Text style={styles.addMiniBtnText}>{t('edit')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="button" style={styles.recurringAction} onPress={() => deleteStandingOrder(so.id)}>
+                    <Text style={styles.deleteRecurringText}>{t('delete')}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })}
           {standingOrders.length === 0 ? (
-            <Text style={styles.emptyNote}>No standing orders configured.</Text>
+            <Text style={styles.emptyNote}>{t('no_recurring_orders')}</Text>
           ) : null}
         </View>
 
@@ -242,13 +258,6 @@ export default function CustomerDetailScreen() {
             <Text style={styles.emptyNote}>No holidays scheduled.</Text>
           ) : null}
         </View>
-
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push({ pathname: '/(owner)/calendar', params: { customerId: customer.id } })}
-        >
-          <Text style={styles.sectionTitle}>{t('calendar_title')} →</Text>
-        </TouchableOpacity>
 
       </CustomerDetail>
 
@@ -296,70 +305,50 @@ export default function CustomerDetailScreen() {
         </DeliverySheet>
       )}
 
-      {/* Add Standing Order Modal */}
-      <Modal visible={soModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <ScrollView contentContainerStyle={styles.modalSheet}>
-            <Text style={styles.modalTitle}>{t('add_standing_order')}</Text>
-
-            <Text style={styles.label}>Product:</Text>
-            <View style={styles.chipRow}>
-              {standingProducts.map((p) => (
-                <TouchableOpacity
-                  key={p.id}
-                  style={[styles.chip, soProduct === p.id && styles.chipActive]}
-                  onPress={() => setSoProduct(p.id)}
-                >
-                  <Text style={[styles.chipText, soProduct === p.id && styles.chipTextActive]}>
-                    {p.nameEn}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.label}>Quantity:</Text>
-            <TextInput style={styles.input} keyboardType="numeric" value={soQty} onChangeText={setSoQty} placeholder="e.g. 1.5" />
-
-            <Text style={styles.label}>Shift:</Text>
-            <View style={styles.chipRow}>
-              <TouchableOpacity
-                style={[styles.chip, soShift === 'morning' && styles.chipActive]}
-                onPress={() => setSoShift('morning')}
-              >
-                <Text style={[styles.chipText, soShift === 'morning' && styles.chipTextActive]}>Morning</Text>
+      {soModalVisible && (
+        <DeliverySheet title={t(editingRecurringOrder ? 'edit_standing_order' : 'add_standing_order')}
+          onClose={() => { if (!savingRecurringOrder) setSoModalVisible(false); }}>
+          <Text style={styles.label}>{t('products_title')}</Text>
+          <View style={styles.chipRow}>
+            {standingProducts.map((product) => (
+              <TouchableOpacity key={product.id} style={[styles.chip, soProduct === product.id && styles.chipActive]}
+                accessibilityRole="radio" accessibilityState={{ checked: soProduct === product.id }}
+                disabled={savingRecurringOrder} onPress={() => setSoProduct(product.id)}>
+                <Text style={[styles.chipText, soProduct === product.id && styles.chipTextActive]}>
+                  {language === 'hi' ? product.nameHi : product.nameEn}
+                </Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.chip, soShift === 'evening' && styles.chipActive]}
-                onPress={() => setSoShift('evening')}
-              >
-                <Text style={[styles.chipText, soShift === 'evening' && styles.chipTextActive]}>Evening</Text>
+            ))}
+          </View>
+          <Text style={styles.label}>{t('quantity')}</Text>
+          <TextInput accessibilityLabel={t('quantity')} style={styles.input} keyboardType="decimal-pad"
+            value={soQty} onChangeText={setSoQty} editable={!savingRecurringOrder} />
+          <Text style={styles.label}>{t('shift')}</Text>
+          <View style={styles.chipRow}>
+            {(['morning', 'evening'] as const).map((shift) => (
+              <TouchableOpacity key={shift} style={[styles.chip, soShift === shift && styles.chipActive]}
+                accessibilityRole="radio" accessibilityState={{ checked: soShift === shift }}
+                disabled={savingRecurringOrder} onPress={() => setSoShift(shift)}>
+                <Text style={[styles.chipText, soShift === shift && styles.chipTextActive]}>{t(`shift_${shift}`)}</Text>
               </TouchableOpacity>
-            </View>
-
-            <Text style={styles.label}>Weekdays (leave empty for daily):</Text>
-            <View style={styles.chipRow}>
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, idx) => (
-                <TouchableOpacity
-                  key={d}
-                  style={[styles.chip, soWeekdays.includes(idx) && styles.chipActive]}
-                  onPress={() => toggleWeekday(idx)}
-                >
-                  <Text style={[styles.chipText, soWeekdays.includes(idx) && styles.chipTextActive]}>{d}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#E2E8F0' }]} onPress={() => setSoModalVisible(false)}>
-                <Text style={{ fontWeight: '600', color: '#334155' }}>Cancel</Text>
+            ))}
+          </View>
+          <Text style={styles.label}>{t('recurring_order_weekdays')}</Text>
+          <View style={styles.chipRow}>
+            {weekdayNames[language].map((day, index) => (
+              <TouchableOpacity key={day} style={[styles.chip, soWeekdays.includes(index) && styles.chipActive]}
+                accessibilityRole="checkbox" accessibilityState={{ checked: soWeekdays.includes(index) }}
+                disabled={savingRecurringOrder} onPress={() => toggleWeekday(index)}>
+                <Text style={[styles.chipText, soWeekdays.includes(index) && styles.chipTextActive]}>{day}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#2563EB' }]} onPress={handleAddStandingOrder}>
-                <Text style={{ fontWeight: '700', color: '#fff' }}>Save</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
+            ))}
+          </View>
+          <TouchableOpacity accessibilityRole="button" disabled={savingRecurringOrder}
+            style={[styles.modalBtn, { flex: 0, backgroundColor: '#2563EB' }]} onPress={() => void saveRecurringOrder()}>
+            {savingRecurringOrder ? <ActivityIndicator color="#fff" /> : <Text style={{ fontWeight: '700', color: '#fff' }}>{t('save')}</Text>}
+          </TouchableOpacity>
+        </DeliverySheet>
+      )}
 
       {/* Add Holiday Modal */}
       <Modal visible={holModalVisible} transparent animationType="slide">
@@ -480,6 +469,9 @@ const styles = StyleSheet.create({
   },
   itemTitle: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
   itemMeta: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  recurringActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  recurringAction: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
+  deleteRecurringText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
   emptyNote: { fontSize: 13, color: '#94A3B8', marginTop: 6, fontStyle: 'italic' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

@@ -107,6 +107,7 @@ export const en = {
 
   // Calendar
   calendar_title: 'Delivery Calendar',
+  edit_delivery_order: 'Edit Delivery Order',
   tap_day: 'Tap a day for details',
 
   // Leave
@@ -343,8 +344,12 @@ export const en = {
   substitute_agent: 'Substitute Agent',
 
   // Standing orders
-  standing_orders: 'Standing Orders',
-  add_standing_order: 'Add Standing Order',
+  standing_orders: 'Recurring Orders',
+  add_standing_order: 'Add Recurring Order',
+  edit_standing_order: 'Edit Recurring Order',
+  no_recurring_orders: 'No recurring orders set up.',
+  recurring_order_required: 'Choose a product and enter a valid quantity.',
+  recurring_order_weekdays: 'Weekdays (leave empty for every day)',
   quantity: 'Quantity',
   shift: 'Shift',
   weekdays: 'Weekdays',

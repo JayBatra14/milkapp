@@ -107,15 +107,3 @@ export function useUpdateOrder() {
     },
   });
 }
-
-export function useBulkCreateOrders() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: Parameters<typeof orderRepo.bulkCreate>[0]) =>
-      orderRepo.bulkCreate(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['orders'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
-    },
-  });
-}
