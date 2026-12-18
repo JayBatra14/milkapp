@@ -4,6 +4,7 @@ import { PaymentRepo } from '../repositories/index';
 
 import { ledgerPayments, refreshBills } from './billingState';
 import type { StoreEvent } from '../repositories';
+import { addDays, today } from '../../domain/dates';
 
 const paymentEvents: StoreEvent[] = ['payments:changed', 'bills:changed'];
 
@@ -36,10 +37,21 @@ export class MockPaymentRepo implements PaymentRepo {
   async create(data: Omit<Payment, 'id' | 'createdAt'>): Promise<Payment> {
     await delay();
     const payment: Payment = { ...data, id: genId('pay'), createdAt: new Date().toISOString() };
-    await setState((state) => refreshBills(
-      { ...state, payments: [...state.payments, payment] },
-      payment.customerId, payment.date, payment.createdAt,
-    ), paymentEvents);
+    await setState((state) => {
+      if (payment.kind) {
+        const user = state.users.find((entry) => entry.id === state.currentUserId);
+        if (!user || (user.role !== 'owner' && !state.agents.some((agent) =>
+          agent.id === user.agentId && agent.isActive && !agent.isArchived))) {
+          throw new Error('Sign in as an owner or active delivery agent.');
+        }
+        if (!state.customers.some((customer) => customer.id === payment.customerId)) throw new Error('Customer not found.');
+        if (!Number.isSafeInteger(payment.amountPaise) || payment.amountPaise <= 0 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(payment.date) || addDays(payment.date, 0) !== payment.date || payment.date > today()) {
+          throw new Error('Enter a valid amount and date.');
+        }
+      }
+      return refreshBills({ ...state, payments: [...state.payments, payment] }, payment.customerId, payment.date, payment.createdAt);
+    }, paymentEvents);
     return JSON.parse(JSON.stringify(payment));
   }
 

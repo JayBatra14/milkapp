@@ -10,6 +10,10 @@ import {
 import { sumPaise, multiplyPaise } from './money';
 import { isBetween } from './dates';
 
+export function customerEntryCredit(entry: Payment): Paise {
+  return entry.kind === 'previous_due' ? -entry.amountPaise : entry.amountPaise;
+}
+
 export interface CalculateBillParams {
   customerId: string;
   periodStart: DateString;
@@ -73,12 +77,14 @@ export function calculateBill(params: CalculateBillParams): BillDraft {
       p.customerId === customerId &&
       isBetween(p.date, periodStart, periodEnd),
   );
-  const paymentsDuringPeriodPaise = sumPaise(
-    periodPayments.map((p) => p.amountPaise),
-  );
+  const paymentsDuringPeriodPaise = sumPaise(periodPayments
+    .filter((payment) => payment.kind !== 'previous_due').map((payment) => payment.amountPaise));
+  const previousDuePaise = sumPaise(periodPayments
+    .filter((payment) => payment.kind === 'previous_due').map((payment) => payment.amountPaise));
+  const carryForwardPaise = openingBalancePaise + previousDuePaise;
 
   const totalDuePaise =
-    subtotalPaise + openingBalancePaise - paymentsDuringPeriodPaise;
+    subtotalPaise + carryForwardPaise - paymentsDuringPeriodPaise;
 
   let status: BillStatus = 'draft';
   if (totalDuePaise <= 0) {
@@ -93,7 +99,7 @@ export function calculateBill(params: CalculateBillParams): BillDraft {
     periodEnd,
     items,
     subtotalPaise,
-    openingBalancePaise,
+    openingBalancePaise: carryForwardPaise,
     paymentsDuringPeriodPaise,
     totalDuePaise,
     status,
@@ -112,7 +118,7 @@ export function customerBalance(params: {
   const { openingBalancePaise, bills, payments } = params;
 
   if (bills.length === 0) {
-    const totalPaid = sumPaise(payments.map((p) => p.amountPaise));
+    const totalPaid = sumPaise(payments.map(customerEntryCredit));
     return openingBalancePaise - totalPaid;
   }
 
@@ -122,7 +128,7 @@ export function customerBalance(params: {
 
   // Payments received after latest bill's period
   const postBillPayments = payments.filter((p) => p.date > latest.periodEnd);
-  const paidAfter = sumPaise(postBillPayments.map((p) => p.amountPaise));
+  const paidAfter = sumPaise(postBillPayments.map(customerEntryCredit));
 
   return latest.totalDuePaise - paidAfter;
 }
@@ -150,6 +156,7 @@ export function applyPayments(params: {
   }
 
   for (const payment of sortedPayments) {
+    if (payment.kind === 'previous_due') continue;
     if (payment.allocations && payment.allocations.length > 0) {
       for (const alloc of payment.allocations) {
         const cur = result.get(alloc.billId) ?? 0;

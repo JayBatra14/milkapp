@@ -9,7 +9,6 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
 import { useHolidaysByCustomer, useCreateHoliday, useDeleteHoliday } from '../../../src/hooks/useHolidays';
-import { useCustomerBalance } from '../../../src/hooks/useBills';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
 import { CustomerRatesSheet } from '../../../src/components/CustomerRatesSheet';
@@ -17,7 +16,6 @@ import { useProducts } from '../../../src/hooks/useProducts';
 import { useAgents } from '../../../src/hooks/useAgents';
 import { monthlyEntriesEnabled } from '../../../src/hooks/useMonthlyEntries';
 import { customerRatesEnabled } from '../../../src/hooks/useCustomerRates';
-import { formatINR } from '../../../src/domain/money';
 import { formatDate, today, addDays } from '../../../src/domain/dates';
 import { openDialer } from '../../../src/utils/whatsapp';
 import { Customer, Shift } from '../../../src/domain/types';
@@ -30,7 +28,6 @@ export default function CustomerDetailScreen() {
   const { data: customer, isLoading, isError, refetch } = useCustomer(customerId ?? '');
   const { data: standingOrders = [] } = useStandingOrdersByCustomer(customerId ?? '');
   const { data: holidays = [] } = useHolidaysByCustomer(customerId ?? '');
-  const balance = useCustomerBalance(customerId ?? '');
   const { data: products = [] } = useProducts();
   const { data: agents = [] } = useAgents();
 
@@ -169,12 +166,6 @@ export default function CustomerDetailScreen() {
             <Text style={styles.agentInfo}>
               {t('customer_agent')} · {assignedAgent?.name ?? t(customer.agentId ? 'assigned_agent_unavailable' : 'agent_unassigned')}
             </Text>
-            <View style={styles.balanceRow}>
-              <Text style={styles.itemTitle}>{t('current_balance')}</Text>
-              {balance.isLoading ? <ActivityIndicator size="small" color="#2563EB" /> : balance.data !== undefined ? (
-                <Text style={[styles.balanceAmount, { color: balance.data > 0 ? '#B91C1C' : '#047857' }]}>{formatINR(balance.data)}</Text>
-              ) : <Text onPress={() => void balance.refetch()} style={styles.agentInfo}>{t('retry')}</Text>}
-            </View>
             {monthlyEntriesEnabled && (
               <TouchableOpacity accessibilityRole="button" style={styles.editButton}
                 onPress={() => router.push({ pathname: '/(owner)/monthly-entry/[customerId]', params: { customerId: customer.id } })}>
@@ -479,8 +470,6 @@ const styles = StyleSheet.create({
   profileDetails: { gap: 6 },
   editButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, backgroundColor: '#EFF6FF', borderRadius: 8 },
   agentInfo: { fontSize: 13, color: '#1D4ED8', fontWeight: '600' },
-  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  balanceAmount: { fontSize: 16, fontWeight: '800' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
   addMiniBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },

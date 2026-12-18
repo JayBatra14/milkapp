@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, Text, TextIn
 import { today } from '../domain/dates';
 import { parseBottleCount } from '../domain/bottles';
 import { orderTotalPaise } from '../domain/deliveries';
-import { formatINR, multiplyPaise, toPaise } from '../domain/money';
+import { formatINR, multiplyPaise } from '../domain/money';
 import type { NotDeliveredReason, Order, Product } from '../domain/types';
 import { useUpdateOrder } from '../hooks/useOrders';
 import { bottleTrackingEnabled } from '../hooks/useBottles';
@@ -14,7 +14,6 @@ const quantityFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6
 
 export type DeliveryDraft = {
   quantities?: Record<string, string>;
-  cash?: string;
   bottles?: string;
 };
 
@@ -37,7 +36,6 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
   const isToday = order.date === today();
   const canComplete = isToday && order.status !== 'delivered';
   const canEdit = canComplete && canChangeQuantity;
-  const cash = draft?.cash ?? '';
   const bottles = draft?.bottles ?? (order.bottlesGiven?.toString() ?? '');
   const lines = order.items.map((item, index) => {
     const key = `${item.productId}-${index}`;
@@ -72,12 +70,6 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
       Alert.alert(t('error'), t('invalid_delivery_quantity'));
       return;
     }
-    const enteredCash = cash.trim();
-    const cashPaise = toPaise(Number(enteredCash.replace(',', '.')));
-    if ((enteredCash && !/^\d+(?:[.,]\d{1,2})?$/.test(enteredCash)) || !Number.isSafeInteger(cashPaise)) {
-      Alert.alert(t('error'), t('invalid_delivery_cash'));
-      return;
-    }
     const bottlesGiven = bottles.trim() ? parseBottleCount(bottles) : 0;
     if (bottleTrackingEnabled && bottlesGiven === undefined) {
       Alert.alert(t('error'), t('invalid_bottle_count'));
@@ -86,7 +78,6 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
     void save({
       status: 'delivered',
       items,
-      cashCollectedPaise: cashPaise,
       ...(bottleTrackingEnabled ? { bottlesGiven } : {}),
       deliveredAt: new Date().toISOString(),
       notDeliveredReason: undefined,
@@ -158,31 +149,20 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
       )}
 
       <View style={styles.amounts}>
-        <View style={styles.amountRow}>
-          <Text style={[styles.label, styles.amountLabel]}>{t('order_amount')}</Text>
-          <Text style={[styles.label, styles.amountValue]}>{validQuantities ? formatINR(total) : '—'}</Text>
+        <View style={styles.total}>
+          <Text style={styles.secondary}>{t('order_amount')}</Text>
+          <Text style={styles.amountValue}>{validQuantities ? formatINR(total) : '—'}</Text>
         </View>
-        {canComplete ? (
-          <View style={styles.amountRow}>
-            <Text style={[styles.secondary, styles.amountLabel]}>{t('cash_collected')}</Text>
-            <TextInput accessibilityLabel={t('cash_collected')} style={[styles.input, styles.cashInput]} placeholder="0.00" keyboardType="decimal-pad" value={cash} editable={!update.isPending} onChangeText={(value) => onDraftChange({ ...draft, cash: value })} />
-          </View>
-        ) : order.status === 'delivered' && !!order.cashCollectedPaise && (
-          <View style={styles.amountRow}>
-            <Text style={[styles.secondary, styles.amountLabel]}>{t('cash_collected')}</Text>
-            <Text style={[styles.secondary, styles.amountValue]}>{formatINR(order.cashCollectedPaise)}</Text>
-          </View>
-        )}
         {bottleTrackingEnabled && canComplete && (
-          <View style={styles.amountRow}>
-            <Text style={[styles.secondary, styles.amountLabel]}>{t('bottles_given')}</Text>
-            <TextInput accessibilityLabel={t('bottles_given')} style={[styles.input, styles.cashInput]} placeholder="0" keyboardType="number-pad" value={bottles} editable={!update.isPending} onChangeText={(value) => onDraftChange({ ...draft, bottles: value })} />
+          <View style={styles.bottleCount}>
+            <Text style={styles.secondary}>{t('bottles_given')}</Text>
+            <TextInput accessibilityLabel={t('bottles_given')} style={[styles.input, styles.bottleInput]} placeholder="0" keyboardType="number-pad" value={bottles} editable={!update.isPending} onChangeText={(value) => onDraftChange({ ...draft, bottles: value })} />
           </View>
         )}
         {bottleTrackingEnabled && order.status === 'delivered' && order.bottlesGiven !== undefined && (
-          <View style={styles.amountRow}>
-            <Text style={[styles.secondary, styles.amountLabel]}>{t('bottles_given')}</Text>
-            <Text style={[styles.secondary, styles.amountValue]}>{order.bottlesGiven}</Text>
+          <View style={styles.bottleCount}>
+            <Text style={styles.secondary}>{t('bottles_given')}</Text>
+            <Text style={styles.amountValue}>{order.bottlesGiven}</Text>
           </View>
         )}
       </View>
@@ -232,21 +212,21 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
 const styles = StyleSheet.create({
   form: { gap: 8, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, borderTopWidth: 1, borderColor: '#E2E8F0', paddingTop: 8 },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, borderTopWidth: 1, borderColor: '#E2E8F0', paddingTop: 6 },
   itemDetails: { flex: 1, minWidth: 85 },
   itemTotal: { color: '#0F172A', fontWeight: '700' },
   label: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   secondary: { fontSize: 13, color: '#475569' },
-  amounts: { borderTopWidth: 1, borderColor: '#E2E8F0', paddingTop: 6, gap: 4 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
-  amountLabel: { flex: 1, includeFontPadding: false },
-  amountValue: { textAlign: 'right', includeFontPadding: false, fontVariant: ['tabular-nums'] },
+  amounts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F1F7F7', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, gap: 8 },
+  total: { flexGrow: 1, gap: 2 },
+  bottleCount: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
+  amountValue: { color: '#134E4A', fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   step: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 20, fontWeight: '700', color: '#1D4ED8' },
   input: { minHeight: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: '#94A3B8', borderRadius: 8, color: '#0F172A', backgroundColor: '#fff' },
   quantityInput: { width: 66, textAlign: 'center', paddingHorizontal: 4 },
-  cashInput: { width: '42%', maxWidth: 140, textAlign: 'right', textAlignVertical: 'center', includeFontPadding: false, paddingVertical: 4, fontVariant: ['tabular-nums'] },
+  bottleInput: { width: 58, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 4, fontVariant: ['tabular-nums'] },
   button: { flexGrow: 1, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 8 },
   deliver: { backgroundColor: '#047857' },
   deliverText: { fontWeight: '700', color: '#fff', textAlign: 'center' },

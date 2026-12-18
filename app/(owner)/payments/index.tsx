@@ -110,7 +110,8 @@ export default function OwnerPaymentsScreen() {
                     {item.note ? <Text style={styles.noteText}>{item.note}</Text> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                    <Text style={styles.amountText}>{formatINR(item.amountPaise)}</Text>
+                    <Text style={styles.amountText}>{item.kind === 'previous_due' ? '+' : ''}{formatINR(item.amountPaise)}</Text>
+                    {!!item.kind && <Text style={styles.dateText}>{t(`entry_${item.kind}`)}</Text>}
                     {!item.sourceOrderId && (
                       <TouchableOpacity onPress={() => handleDeletePayment(item)}>
                         <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '600' }}>Delete</Text>

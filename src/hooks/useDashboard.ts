@@ -26,8 +26,9 @@ export function useDashboard(date: DateString) {
       const deliveredOrders = orders.filter((o) => o.status === 'delivered').length;
       const pendingOrders = orders.filter((o) => o.status === 'pending').length;
       const notDeliveredOrders = orders.filter((o) => o.status === 'not_delivered').length;
-      const cashCollectedPaise = orders.reduce((sum, order) =>
-        sum + (order.status === 'delivered' ? order.cashCollectedPaise ?? 0 : 0), 0);
+      const cashCollectedPaise = allPayments
+        .filter((payment) => payment.date === date && payment.mode === 'cash' && payment.kind !== 'previous_due')
+        .reduce((sum, payment) => sum + payment.amountPaise, 0);
 
       // Quantities per product for non-refused orders
       const productTotals: Record<string, number> = {};

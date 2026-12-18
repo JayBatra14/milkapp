@@ -91,7 +91,10 @@ export default function AgentTodayScreen() {
               {customer?.address ? (
                 <AddressLine address={customer.address} landmark={customer.landmark} style={styles.addressRow} />
               ) : null}
-              <Text style={styles.address}>{t(`shift_${order.shift}`)}{onVacation ? ` · ${t('on_vacation')}` : ''}</Text>
+              <View style={styles.cardLabels}>
+                <Text style={styles.shiftLabel}>{t(`shift_${order.shift}`)}</Text>
+                {onVacation && <Text style={styles.vacationLabel}>{t('on_vacation')}</Text>}
+              </View>
             </View>
             {customer && (
               <View style={styles.cardActions}>
@@ -263,13 +266,16 @@ const styles = StyleSheet.create({
   orderList: { flex: 1 },
   list: { padding: 14, gap: 10 },
   sectionHeading: { fontSize: 15, fontWeight: '700', marginBottom: 8, color: '#991B1B' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 13, borderWidth: 1, borderColor: '#E2E8F0' },
+  card: { backgroundColor: '#fff', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#DDE7E7' },
   cardDelivered: { borderColor: '#86EFAC', backgroundColor: '#F0FDF4' },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   customer: { flex: 1 },
   customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   address: { fontSize: 13, color: '#475569', marginTop: 3 },
   addressRow: { marginTop: 4 },
+  cardLabels: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
+  shiftLabel: { color: '#134E4A', backgroundColor: '#E8F5F2', fontSize: 12, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  vacationLabel: { color: '#92400E', backgroundColor: '#FEF3C7', fontSize: 12, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   row: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   amount: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   cardActions: { width: 88, flexDirection: 'row', flexWrap: 'wrap' },

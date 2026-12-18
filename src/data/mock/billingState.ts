@@ -1,4 +1,4 @@
-import { calculateBill, BillDraft } from '../../domain/billing';
+import { calculateBill, customerEntryCredit, BillDraft } from '../../domain/billing';
 import { multiplyPaise } from '../../domain/money';
 import { Bill, Customer, DateString, Payment } from '../../domain/types';
 import type { StoreState } from './store';
@@ -45,7 +45,7 @@ export function billForPeriod(
     ), 0);
   const unbilledPayments = payments
     .filter((payment) => sincePreviousBill(payment.date))
-    .reduce((total, payment) => total + payment.amountPaise, 0);
+    .reduce((total, payment) => total + customerEntryCredit(payment), 0);
 
   return calculateBill({
     customerId: customer.id,

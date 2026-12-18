@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { paymentRepo, subscribeToChanges } from '../data/index';
+import { IS_MOCK, paymentRepo, subscribeToChanges } from '../data/index';
 import { Payment, DateString } from '../domain/types';
 import { useEffect } from 'react';
+
+export const customerEntriesEnabled = IS_MOCK;
 
 export function useAllPayments() {
   const qc = useQueryClient();
@@ -41,10 +43,13 @@ export function useCreatePayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Omit<Payment, 'id' | 'createdAt'>) => paymentRepo.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['payments'] });
-      qc.invalidateQueries({ queryKey: ['balance'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['payments'] }),
+        qc.invalidateQueries({ queryKey: ['bills'] }),
+        qc.invalidateQueries({ queryKey: ['balance'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
     },
   });
 }

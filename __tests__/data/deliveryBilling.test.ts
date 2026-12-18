@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { agentPayoutRepo, agentRepo, authRepo, billRepo, bottleRepo, customerRateRepo, customerRepo, demoRepo, holidayRepo, leaveRepo, monthlyEntryRepo, notificationRepo, orderRepo, paymentRepo, productRepo } from '../../src/data';
 import { summarizeAgentDeliveries } from '../../src/domain/agentDeliveries';
+import { customerBalance } from '../../src/domain/billing';
 import { addDays, endOfMonth, prevMonthStart, startOfMonth, today } from '../../src/domain/dates';
 import { matchesCustomerSearch, summarizeCustomerMonth, summarizeDeliveries } from '../../src/domain/deliveries';
 
@@ -11,6 +12,33 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 beforeEach(async () => {
   await demoRepo.reset();
+});
+
+test('customer profile entries add debt, credit advances and payments, and refresh an issued bill', async () => {
+  const date = today();
+  const customer = await customerRepo.create({
+    name: 'Profile ledger customer', phone: '9000000042', address: 'Agra', agentId: 'agent-1',
+    status: 'active', openingBalancePaise: 0, openingBalanceDate: date,
+  });
+  const data = { customerId: customer.id, date, mode: 'upi' as const, allocations: [] };
+  await expect(paymentRepo.create({ ...data, kind: 'payment', amountPaise: 3000 })).rejects.toThrow('Sign in');
+
+  await authRepo.login('user-owner');
+  const bill = await billRepo.issueForMonth(customer.id, date);
+  await paymentRepo.create({ ...data, kind: 'advance', amountPaise: 2000 });
+
+  await authRepo.login('user-ramesh');
+  await paymentRepo.create({ ...data, kind: 'previous_due', amountPaise: 10000, note: 'Earlier balance' });
+  await paymentRepo.create({ ...data, kind: 'payment', amountPaise: 3000, mode: 'cash' });
+
+  expect(await billRepo.getById(bill.id)).toMatchObject({
+    openingBalancePaise: 10000,
+    paymentsDuringPeriodPaise: 5000,
+    totalDuePaise: 5000,
+  });
+  const [bills, payments] = await Promise.all([billRepo.getByCustomer(customer.id), paymentRepo.getByCustomer(customer.id)]);
+  expect(payments.map((entry) => entry.kind)).toEqual(['advance', 'previous_due', 'payment']);
+  expect(customerBalance({ openingBalancePaise: 0, bills, payments })).toBe(5000);
 });
 
 test('customer rates are owner-only, apply to new orders, and preserve existing prices when changed or cleared', async () => {

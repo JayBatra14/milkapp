@@ -3,20 +3,23 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDate, today } from '../domain/dates';
+import { customerBalance } from '../domain/billing';
 import { orderTotalPaise, summarizeCustomerMonth } from '../domain/deliveries';
 import { formatINR } from '../domain/money';
-import { Bill, Order, Payment } from '../domain/types';
+import { Bill, CustomerEntryKind, Order, Payment } from '../domain/types';
 import { useBillsByCustomer } from '../hooks/useBills';
 import { useCustomer } from '../hooks/useCustomers';
 import { useOrdersByCustomer, useOrdersByDate } from '../hooks/useOrders';
-import { usePaymentsByCustomer } from '../hooks/usePayments';
+import { customerEntriesEnabled, usePaymentsByCustomer } from '../hooks/usePayments';
 import { useProducts } from '../hooks/useProducts';
 import { useTranslation } from '../i18n';
 import { IconButton } from './ActionIcon';
+import { CustomerEntrySheet } from './CustomerEntrySheet';
 
 type HistoryEntry = Bill | Order | Payment;
 
 const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 });
+const entryActions: CustomerEntryKind[] = ['previous_due', 'advance', 'payment'];
 
 export function CustomerDetail({ customerId, profileDetails, children, onOpenBill, callCustomer }: {
   customerId: string;
@@ -34,9 +37,17 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
   const paymentsQuery = usePaymentsByCustomer(customerId);
   const productsQuery = useProducts();
   const [openHistory, setOpenHistory] = useState<'bills' | 'deliveries' | 'payments' | null>(null);
+  const [openEntry, setOpenEntry] = useState<CustomerEntryKind>();
 
   const queries = [customerQuery, todayQuery, ordersQuery, billsQuery, paymentsQuery, productsQuery];
   const customer = customerQuery.data;
+  const balance = customerBalance({
+    openingBalancePaise: customer?.openingBalancePaise ?? 0,
+    bills: billsQuery.data ?? [],
+    payments: paymentsQuery.data ?? [],
+  });
+  const balanceStatus = balance > 0 ? 'customer_balance_due' : balance < 0 ? 'customer_balance_credit' : 'customer_balance_clear';
+  const balanceTone = balance > 0 ? styles.balanceDue : balance < 0 ? styles.balanceCredit : undefined;
   const loading = queries.some((query) => query.isLoading);
   const failed = queries.some((query) => query.isError && query.data === undefined);
 
@@ -52,9 +63,9 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
     .sort((a, b) => Number(a.shift === 'evening') - Number(b.shift === 'evening'));
   const histories = {
     payments: {
-      title: t('payment_history'),
-      action: t('view_all_payments'),
-      empty: t('no_customer_payments'),
+      title: t(customerEntriesEnabled ? 'customer_account_history' : 'payment_history'),
+      action: t(customerEntriesEnabled ? 'view_account_history' : 'view_all_payments'),
+      empty: t(customerEntriesEnabled ? 'no_customer_entries' : 'no_customer_payments'),
       records: [...(paymentsQuery.data ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
     },
     bills: {
@@ -97,9 +108,10 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
       return (
         <View style={styles.record}>
           <View style={styles.row}>
-            <Text style={[styles.strong, styles.grow]}>{formatDate(entry.date)} · {t(`payment_${entry.mode}`)}</Text>
+            <Text style={[styles.strong, styles.grow]}>{t(`entry_${entry.kind ?? 'payment'}`)}</Text>
             <Text style={styles.strong}>{formatINR(entry.amountPaise)}</Text>
           </View>
+          <Text style={styles.secondary}>{formatDate(entry.date)} · {t(`payment_${entry.mode}`)}</Text>
           {entry.note ? <Text style={styles.secondary}>{entry.note}</Text> : null}
         </View>
       );
@@ -177,6 +189,25 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
             </View>
             <Text style={styles.secondary}>{customer.address}{customer.landmark ? ` · ${customer.landmark}` : ''}</Text>
             <Text style={styles.strong}>{t('customer_phone')} · {customer.phone}</Text>
+            <View style={styles.section}>
+              <View style={[styles.row, styles.balance]} accessibilityLiveRegion="polite">
+                <View style={styles.grow}>
+                  <Text style={styles.secondary}>{t('current_balance')}</Text>
+                  <Text style={[styles.strong, balanceTone]}>{t(balanceStatus)}</Text>
+                </View>
+                <Text style={[styles.balanceValue, balanceTone]}>{formatINR(Math.abs(balance))}</Text>
+              </View>
+              {customerEntriesEnabled && (
+                <View style={styles.entryActions}>
+                  {entryActions.map((kind) => (
+                    <Pressable key={kind} accessibilityRole="button" style={[styles.entryButton, kind === 'payment' && styles.primaryEntry]}
+                      onPress={() => setOpenEntry(kind)}>
+                      <Text style={kind === 'payment' ? styles.primaryEntryText : styles.linkText}>{t(`add_entry_${kind}`)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
             {profileDetails}
             <View style={styles.section}>
               <Text accessibilityRole="header" style={styles.heading}>{t('monthly_cycle')}</Text>
@@ -204,6 +235,8 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
           {children}
         </ScrollView>
       )}
+
+      {customer && openEntry && <CustomerEntrySheet customer={customer} kind={openEntry} onClose={() => setOpenEntry(undefined)} />}
 
       {history && (
         <Modal visible animationType="slide" onRequestClose={() => setOpenHistory(null)}>
@@ -255,6 +288,14 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  balance: { padding: 10, borderRadius: 8, backgroundColor: '#F8FAFC' },
+  balanceValue: { color: '#334155', fontSize: 17, fontWeight: '800', textAlign: 'right', flexShrink: 1 },
+  balanceDue: { color: '#B91C1C' },
+  balanceCredit: { color: '#047857' },
+  entryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  entryButton: { flexGrow: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#EFF6FF' },
+  primaryEntry: { backgroundColor: '#1D4ED8' },
+  primaryEntryText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: '#fff', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   content: { padding: 16, gap: 16 },

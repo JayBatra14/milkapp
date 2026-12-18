@@ -24,6 +24,7 @@ export type ProductUnit = 'litre' | 'kg' | 'packet' | 'piece';
 export type LeaveStatus = 'pending' | 'approved' | 'rejected';
 export type BillStatus = 'draft' | 'issued' | 'paid' | 'partially_paid';
 export type PaymentMode = 'cash' | 'upi' | 'bank' | 'cheque';
+export type CustomerEntryKind = 'payment' | 'advance' | 'previous_due';
 export type AgentPayoutPeriod = 'daily' | 'monthly';
 
 export interface AgentPayout {
@@ -199,6 +200,7 @@ export interface Payment {
   customerId: string;
   amountPaise: Paise;
   mode: PaymentMode;
+  kind?: CustomerEntryKind;
   date: DateString;
   note?: string;
   sourceOrderId?: string; // Cash collected on a delivery
