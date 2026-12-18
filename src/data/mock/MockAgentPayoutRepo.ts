@@ -1,6 +1,10 @@
 import { addDays, isBetween, startOfMonth, endOfMonth, today } from '../../domain/dates';
 import type { AgentPayoutRepo } from '../repositories';
-import { delay, getState, setState } from './store';
+import { delay, genId, getState, setState } from './store';
+
+function validDate(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && addDays(date, 0) === date && date <= today();
+}
 
 function requireOwner(state: Awaited<ReturnType<typeof getState>>) {
   if (!state.users.some((user) => user.id === state.currentUserId && user.role === 'owner')) {
@@ -9,12 +13,23 @@ function requireOwner(state: Awaited<ReturnType<typeof getState>>) {
 }
 
 export const mockAgentPayoutRepo: AgentPayoutRepo = {
+  async getByAgent(agentId) {
+    await delay();
+    const state = await getState();
+    requireOwner(state);
+    return (state.agentPayouts ?? []).filter((payment) => payment.agentId === agentId).map((payment) => ({ ...payment }));
+  },
+
   async getByMonth(monthStart) {
     await delay();
     const state = await getState();
     requireOwner(state);
     return (state.agentPayouts ?? []).filter((payment) =>
       isBetween(payment.periodStart, monthStart, endOfMonth(monthStart))).map((payment) => ({ ...payment }));
+  },
+
+  record(payout) {
+    return this.save({ ...payout, id: genId('agent-pay') });
   },
 
   async save(payout) {
@@ -24,7 +39,7 @@ export const mockAgentPayoutRepo: AgentPayoutRepo = {
       if (!state.agents.some((agent) => agent.id === payout.agentId)) throw new Error('Agent not found.');
       if (!Number.isSafeInteger(payout.amountPaise) || payout.amountPaise <= 0) throw new Error('Enter a valid payout amount.');
       const date = payout.periodStart;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date || date > today() ||
+      if (!validDate(date) || (payout.paidOn !== undefined && !validDate(payout.paidOn)) ||
         (payout.period === 'monthly' && startOfMonth(date) !== date)) {
         throw new Error('Choose a valid payout period.');
       }
@@ -32,8 +47,10 @@ export const mockAgentPayoutRepo: AgentPayoutRepo = {
       return {
         ...state,
         agentPayouts: [
-          ...payments.filter((payment) => payment.agentId !== payout.agentId ||
-            payment.period !== payout.period || payment.periodStart !== date),
+          ...payments.filter((payment) => {
+            if (payout.id) return payment.id !== payout.id;
+            return !!payment.id || payment.agentId !== payout.agentId || payment.period !== payout.period || payment.periodStart !== date;
+          }),
           { ...payout },
         ],
       };

@@ -5,6 +5,7 @@ const icons = {
   today: require('../../assets/tabs/today.png'),
   calendar: require('../../assets/tabs/calendar.png'),
   leave: require('../../assets/tabs/leave.png'),
+  purchase: require('../../assets/tabs/purchase.png'),
   settings: require('../../assets/tabs/settings.png'),
   dashboard: require('../../assets/tabs/dashboard.png'),
   customers: require('../../assets/tabs/customers.png'),

@@ -28,11 +28,15 @@ export type CustomerEntryKind = 'payment' | 'advance' | 'previous_due';
 export type AgentPayoutPeriod = 'daily' | 'monthly';
 
 export interface AgentPayout {
+  id?: string;
   agentId: string;
   period: AgentPayoutPeriod;
   /** Delivery date for daily payouts, first day of the month for monthly payouts. */
   periodStart: DateString;
   amountPaise: Paise;
+  paidOn?: DateString;
+  mode?: PaymentMode;
+  note?: string;
 }
 
 export type NotificationType =

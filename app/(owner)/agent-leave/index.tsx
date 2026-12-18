@@ -5,13 +5,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useLeaves, useApproveLeave, useRejectLeave } from '../../../../src/hooks/useLeaves';
-import { useAgents } from '../../../../src/hooks/useAgents';
-import { AgentLeave } from '../../../../src/domain/types';
-import { formatDate, today } from '../../../../src/domain/dates';
-import { useTranslation } from '../../../../src/i18n';
-import { IconButton } from '../../../../src/components/ActionIcon';
-import { OwnerAbsenceSheet } from '../../../../src/components/OwnerAbsenceSheet';
+import { useLeaves, useApproveLeave, useRejectLeave } from '../../../src/hooks/useLeaves';
+import { useAgents } from '../../../src/hooks/useAgents';
+import { AgentLeave } from '../../../src/domain/types';
+import { formatDate, today } from '../../../src/domain/dates';
+import { useTranslation } from '../../../src/i18n';
+import { IconButton } from '../../../src/components/ActionIcon';
+import { OwnerAbsenceSheet } from '../../../src/components/OwnerAbsenceSheet';
 
 export default function OwnerLeavesScreen() {
   const { t } = useTranslation();
@@ -65,10 +65,10 @@ export default function OwnerLeavesScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
+    <SafeAreaView style={styles.safe}>
       {/* Top Bar */}
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={{ width: 60 }}>
+        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(owner)/dashboard')} style={{ width: 60 }}>
           <Text style={styles.backBtnText}>← {t('back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{t('agent_leave_schedule')}</Text>

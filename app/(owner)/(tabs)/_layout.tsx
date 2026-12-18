@@ -15,7 +15,7 @@ export default function OwnerTabs() {
       <Tabs.Screen name="dashboard/index" options={tabOptions('dashboard', t('dashboard_title'))} />
       <Tabs.Screen name="customers/index" options={tabOptions('customers', t('customers_title'))} />
       <Tabs.Screen name="billing/index" options={tabOptions('billing', t('billing_title'))} />
-      <Tabs.Screen name="leaves/index" options={tabOptions('leave', t('tab_leave'))} />
+      <Tabs.Screen name="purchase/index" options={tabOptions('purchase', t('tab_purchase'))} />
       <Tabs.Screen
         name="settings/index"
         options={{

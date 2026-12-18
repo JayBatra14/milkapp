@@ -14,6 +14,28 @@ beforeEach(async () => {
   await demoRepo.reset();
 });
 
+test('agent payment history preserves legacy payouts and keeps same-day receipts separate', async () => {
+  const payouts = agentPayoutRepo!;
+  const date = today();
+  const payout = { agentId: 'agent-1', period: 'daily' as const, periodStart: date, amountPaise: 15000 };
+  await authRepo.login('user-owner');
+  await payouts.save(payout);
+  await payouts.record({ ...payout, paidOn: date, mode: 'cash', note: 'First receipt' });
+  await payouts.record({ ...payout, paidOn: date, mode: 'upi', note: 'Second receipt' });
+
+  const before = await payouts.getByAgent(payout.agentId);
+  const first = before.find((entry) => entry.note === 'First receipt')!;
+  expect(first.id).toBeDefined();
+  await payouts.save({ ...first, amountPaise: 20000 });
+  const updated = await payouts.getByAgent(payout.agentId);
+  expect(updated).toHaveLength(3);
+  expect(updated).toContainEqual(payout);
+  expect(updated.find((entry) => entry.id === first.id)?.amountPaise).toBe(20000);
+  expect(await payouts.getByAgent('agent-2')).toEqual([]);
+  await authRepo.login('user-ramesh');
+  await expect(payouts.getByAgent(payout.agentId)).rejects.toThrow('Only the owner');
+});
+
 test('owner-added approved leave reroutes pending orders and preserves completed deliveries', async () => {
   const date = today();
   const [first, pending] = await orderRepo.getByAgent('agent-1', date);

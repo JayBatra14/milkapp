@@ -98,17 +98,21 @@ export default function OwnerAgentsScreen() {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <View style={styles.avatar}><Text style={styles.avatarText}>{item.name[0]}</Text></View>
-                <View style={styles.details}>
-                  <View style={styles.nameRow}>
-                    <Text style={[styles.name, styles.agentName]}>{item.name}</Text>
-                    <View style={styles.statusBadge}>
-                      <Text style={[styles.statusText, { color: item.isActive ? '#065F46' : '#991B1B' }]}>{t(item.isActive ? 'customer_active' : 'agent_inactive')}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${t('agent_profile')} · ${item.name}`}
+                  style={styles.cardIdentity} onPress={() => router.push({ pathname: '/(owner)/agents/[agentId]', params: { agentId: item.id } })}>
+                  <View style={styles.avatar}><Text style={styles.avatarText}>{item.name[0]}</Text></View>
+                  <View style={styles.details}>
+                    <View style={styles.nameRow}>
+                      <Text style={[styles.name, styles.agentName]}>{item.name}</Text>
+                      <View style={styles.statusBadge}>
+                        <Text style={[styles.statusText, { color: item.isActive ? '#065F46' : '#991B1B' }]}>{t(item.isActive ? 'customer_active' : 'agent_inactive')}</Text>
+                      </View>
                     </View>
+                    <AddressLine address={item.area} />
+                    <Text style={styles.phone}>{item.phone}</Text>
                   </View>
-                  <AddressLine address={item.area} />
-                  <Text style={styles.phone}>{item.phone}</Text>
-                </View>
+                  <Text style={styles.profileChevron}>›</Text>
+                </Pressable>
                 <IconButton name="pin" label={t('open_maps')} disabled={!item.area} onPress={() => openMapSearch(item.area)} />
               </View>
               <View style={styles.cardFooter}>
@@ -191,6 +195,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2E8F0',
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  profileChevron: { color: '#1D4ED8', fontSize: 18, fontWeight: '700' },
   details: { flex: 1, gap: 3 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   avatar: {

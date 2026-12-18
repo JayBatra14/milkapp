@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { DashboardBottleCard } from '../../../../src/components/DashboardBottleCard';
 import { ScheduledProductsCalendar } from '../../../../src/components/ScheduledProductsCalendar';
-import { AgentDeliveryPayouts } from '../../../../src/components/AgentDeliveryPayouts';
+import { AgentDeliveries } from '../../../../src/components/AgentDeliveries';
 import { bottleTrackingEnabled } from '../../../../src/hooks/useBottles';
 import { useDashboard } from '../../../../src/hooks/useDashboard';
 import { useAgents } from '../../../../src/hooks/useAgents';
@@ -156,7 +156,7 @@ export default function OwnerDashboardScreen() {
         {bottleTrackingEnabled && <DashboardBottleCard />}
 
         <View style={styles.alertRow}>
-          <TouchableOpacity accessibilityRole="button" style={styles.alertCard} onPress={() => router.navigate('/(owner)/leaves')}>
+          <TouchableOpacity accessibilityRole="button" style={styles.alertCard} onPress={() => router.push('/(owner)/agent-leave')}>
             <Text style={styles.alertLabel}>{t('agent_leave_schedule')} ›</Text>
             {leaves.data ? (
               <>
@@ -202,7 +202,7 @@ export default function OwnerDashboardScreen() {
         </View>
 
         <ScheduledProductsCalendar products={productMap} />
-        <AgentDeliveryPayouts agents={agents} products={productMap} />
+        <AgentDeliveries agents={agents} />
       </ScrollView>
     </SafeAreaView>
   );

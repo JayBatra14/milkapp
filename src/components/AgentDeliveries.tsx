@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Calendar } from 'react-native-calendars';
+import { summarizeAgentDeliveries } from '../domain/agentDeliveries';
+import { endOfMonth, formatDate, formatMonthYear, nextMonthStart, prevMonthStart, startOfMonth, today } from '../domain/dates';
+import { formatINR } from '../domain/money';
+import type { Agent } from '../domain/types';
+import { useOrdersInRange } from '../hooks/useOrders';
+import { useTranslation } from '../i18n';
+import { DeliverySheet } from './DeliverySheets';
+
+export function AgentDeliveries({ agents }: { agents: Agent[] }) {
+  const { t } = useTranslation();
+  const [date, setDate] = useState(today);
+  const [monthly, setMonthly] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const month = startOfMonth(date);
+  const currentDate = today();
+  const currentMonth = startOfMonth(currentDate);
+  const monthEnd = month === currentMonth ? currentDate : endOfMonth(month);
+  const orders = useOrdersInRange(monthly ? month : date, monthly ? monthEnd : date);
+  const summaries = summarizeAgentDeliveries(orders.data ?? []);
+  const shownAgents = agents.filter((agent) => (agent.isActive && !agent.isArchived) || (summaries.get(agent.id)?.completed ?? 0) > 0);
+
+  return (
+    <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.title}>{t('agent_deliveries')}</Text>
+      <View style={styles.row} accessibilityRole="tablist">
+        {([false, true] as const).map((option) => (
+          <Pressable key={String(option)} accessibilityRole="tab" accessibilityState={{ selected: monthly === option }}
+            style={[styles.tab, monthly === option && styles.selected]} onPress={() => setMonthly(option)}>
+            <Text style={styles.link}>{t(option ? 'payout_monthly' : 'payout_daily')}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {monthly ? (
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('previous_month')} style={styles.control}
+            onPress={() => setDate(prevMonthStart(date))}><Text style={styles.link}>‹</Text></Pressable>
+          <Text style={styles.name}>{formatMonthYear(month)}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('next_month')} style={styles.control}
+            disabled={month >= currentMonth} onPress={() => setDate(nextMonthStart(date))}>
+            <Text style={month >= currentMonth ? styles.secondary : styles.link}>›</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('choose_date')} · ${formatDate(date)}`} style={styles.control}
+          onPress={() => setPickerOpen(true)}><Text style={styles.link}>{formatDate(date)} ▾</Text></Pressable>
+      )}
+      {orders.isPending ? <ActivityIndicator color="#2563EB" /> : orders.isError && !orders.data ? (
+        <Pressable accessibilityRole="button" onPress={() => void orders.refetch()}><Text style={styles.link}>{t('error')} · {t('retry')}</Text></Pressable>
+      ) : !shownAgents.length ? <Text style={styles.secondary}>{t('empty_state')}</Text> : shownAgents.map((agent) => {
+        const summary = summaries.get(agent.id);
+        return (
+          <View key={agent.id} style={[styles.row, styles.agent]}>
+            <View style={styles.grow}>
+              <Text style={styles.name}>{agent.name}</Text>
+              <Text style={styles.secondary}>{t('agent_delivered_count', { count: summary?.completed ?? 0 })}</Text>
+            </View>
+            <View style={styles.value}>
+              <Text style={styles.name}>{formatINR(summary?.valuePaise ?? 0)}</Text>
+              <Text style={styles.secondary}>{t('delivery_value')}</Text>
+            </View>
+          </View>
+        );
+      })}
+      {pickerOpen && (
+        <DeliverySheet title={t('choose_date')} onClose={() => setPickerOpen(false)}>
+          <Calendar current={date} maxDate={currentDate} markedDates={{ [date]: { selected: true } }} onDayPress={(day) => {
+            setDate(day.dateString);
+            setPickerOpen(false);
+          }} />
+        </DeliverySheet>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: '#fff', padding: 14, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0' },
+  title: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  name: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  secondary: { fontSize: 13, color: '#475569' },
+  link: { fontSize: 14, fontWeight: '700', color: '#1D4ED8' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  grow: { flex: 1 },
+  value: { alignItems: 'flex-end', flexShrink: 1 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 8, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  selected: { backgroundColor: '#DBEAFE' },
+  control: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#F1F5F9' },
+  agent: { paddingTop: 10, borderTopWidth: 1, borderColor: '#E2E8F0' },
+});
