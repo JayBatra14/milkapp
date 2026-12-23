@@ -66,14 +66,21 @@ export const mockSupplierRepo: SupplierRepo = {
       requireOwner(state);
       const supplier = requireSupplier(state, supplierId);
       const transactions = state.supplierTransactions ?? [];
-      const earlier = id ? transactions.find((entry) => entry.id === id && entry.supplierId === supplierId) : undefined;
+      const earlier = id ? transactions.find((entry) => entry.id === id) : undefined;
       if (id && !earlier) throw new Error('Transaction unavailable.');
+      if (earlier) {
+        if ((earlier.kind === 'purchase') !== (details.kind === 'purchase')) throw new Error('Transaction unavailable.');
+        if (earlier.supplierId !== supplierId) {
+          if (earlier.kind !== 'purchase') throw new Error('Transaction unavailable.');
+          requireSupplier(state, earlier.supplierId);
+        }
+      }
       const date = details.date;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date || date > today()) throw new Error('Choose a valid transaction date.');
       const identity = { id: id ?? genId('supplier-tx'), supplierId };
       let transaction: SupplierTransaction;
       if (details.kind === 'purchase') {
-        const rate = earlier?.kind === 'purchase' && earlier.productId === details.productId ? earlier.rate :
+        const rate = earlier?.kind === 'purchase' && earlier.supplierId === supplierId && earlier.productId === details.productId ? earlier.rate :
           supplier.rates.find((entry) => entry.productId === details.productId);
         if (!rate) throw new Error('Set a supplier rate for this product first.');
         transaction = { ...details, ...identity, rate: { ...rate }, ...supplierPurchaseAmounts(rate, details.quantity, details.fat, details.snf) };

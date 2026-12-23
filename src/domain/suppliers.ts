@@ -26,6 +26,7 @@ type Payment = { kind: 'payment' | 'advance'; amountPaise: Paise; mode: PaymentM
 export type SupplierTransactionInput = TransactionDetails & (Purchase | Payment);
 export type SupplierTransaction = TransactionDetails & { id: string; supplierId: string } &
   ((Purchase & { rate: SupplierRate; unitPaise: Paise; amountPaise: Paise }) | Payment);
+export type SupplierPurchase = Extract<SupplierTransaction, { kind: 'purchase' }>;
 
 export function supplierPurchaseAmounts(rate: SupplierRate, quantity: number, fat?: number, snf?: number) {
   if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Enter a positive quantity.');
@@ -34,7 +35,7 @@ export function supplierPurchaseAmounts(rate: SupplierRate, quantity: number, fa
     unitPaise = rate.unitPaise;
   } else {
     if (fat === undefined || !Number.isFinite(fat) || fat < 0 || fat > 100) throw new Error('Enter a FAT value between 0 and 100.');
-    if (rate.snfPaise !== undefined && (snf === undefined || !Number.isFinite(snf) || snf < 0 || snf > 100)) {
+    if (snf !== undefined && (!Number.isFinite(snf) || snf < 0 || snf > 100)) {
       throw new Error('Enter an SNF value between 0 and 100.');
     }
     unitPaise = Math.round(fat * rate.fatPaise + (rate.snfPaise === undefined ? 0 : (snf ?? 0) * rate.snfPaise));

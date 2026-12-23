@@ -29,7 +29,8 @@ test('FAT and optional SNF determine the purchase unit price and total', () => {
   const rate = { productId: 'milk', kind: 'fat_snf' as const, fatPaise: 1000, snfPaise: 200 };
   expect(supplierPurchaseAmounts(rate, 10, 4.5, 8.5)).toEqual({ unitPaise: 6200, amountPaise: 62000 });
   expect(supplierPurchaseAmounts({ ...rate, snfPaise: undefined }, 2.5, 4.5)).toEqual({ unitPaise: 4500, amountPaise: 11250 });
-  expect(() => supplierPurchaseAmounts(rate, 1, 4.5)).toThrow('SNF');
+  expect(supplierPurchaseAmounts(rate, 1, 4.5)).toEqual({ unitPaise: 4500, amountPaise: 4500 });
+  expect(() => supplierPurchaseAmounts(rate, 1, 4.5, 101)).toThrow('SNF');
 });
 
 test('monthly carryover combines purchases and payments and deletion recalculates advance credit', async () => {
@@ -66,4 +67,24 @@ test('a delivery agent cannot read or change supplier records', async () => {
   await authRepo.login('user-ramesh');
   await expect(repo.getAll()).rejects.toThrow('Only the owner');
   await expect(repo.archiveSupplier(supplier.id)).rejects.toThrow('Only the owner');
+});
+
+test('correcting the supplier recalculates the purchase and moves the balance in one edit', async () => {
+  const { supplier, productId, details } = await createSupplier();
+  await repo.saveSupplier({
+    ...details, name: 'Second farm', code: 'S-02',
+    rates: [{ kind: 'fat_snf', productId, fatPaise: 1000, snfPaise: 200 }],
+  });
+  const date = today();
+  await repo.saveTransaction(supplier.id, { kind: 'purchase', productId, quantity: 2, date });
+  const original = await repo.getAll();
+  const other = original.suppliers.find((entry) => entry.code === 'S-02')!;
+  const purchase = original.transactions[0];
+  await repo.saveTransaction(other.id, { kind: 'purchase', productId, quantity: 2, fat: 4.6, date, note: 'Morning purchase' }, purchase.id);
+
+  const { transactions } = await repo.getAll();
+  expect(transactions).toHaveLength(1);
+  expect(transactions[0]).toMatchObject({ id: purchase.id, supplierId: other.id, amountPaise: 9200, note: 'Morning purchase' });
+  expect(supplierCycle(transactions.filter(({ supplierId }) => supplierId === supplier.id), date).owedPaise).toBe(0);
+  expect(supplierCycle(transactions.filter(({ supplierId }) => supplierId === other.id), date).owedPaise).toBe(9200);
 });

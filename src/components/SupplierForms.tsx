@@ -154,17 +154,26 @@ export function SupplierForm({ supplier, products, onClose }: { supplier?: Suppl
   );
 }
 
-export function SupplierTransactionForm({ supplier, products, purchase, transaction, onClose, onSaved }: {
-  supplier: Supplier; products: Product[]; purchase: boolean; transaction?: SupplierTransaction;
+type TransactionFormProps = {
+  products: Product[]; transaction?: SupplierTransaction;
   onClose: () => void; onSaved: (date: DateString) => void;
-}) {
+} & (
+  { supplier: Supplier; supplierOptions?: undefined; purchase: boolean } |
+  { supplier?: undefined; supplierOptions: Supplier[]; purchase: true }
+);
+
+export function SupplierTransactionForm({ supplier: fixedSupplier, supplierOptions, products, purchase, transaction, onClose, onSaved }: TransactionFormProps) {
   const { t, language } = useTranslation();
   const save = useSupplierChange();
   const busy = useRef(false);
   const oldPurchase = transaction?.kind === 'purchase' ? transaction : undefined;
-  const rates = new Map(supplier.rates.map((rate) => [rate.productId, rate]));
-  if (oldPurchase) rates.set(oldPurchase.productId, oldPurchase.rate);
-  const [productId, setProductId] = useState(oldPurchase?.productId ?? supplier.rates[0]?.productId ?? '');
+  const [supplierId, setSupplierId] = useState(() => transaction?.supplierId ?? '');
+  const [supplierOpen, setSupplierOpen] = useState(!!supplierOptions && !transaction);
+  const [supplierSearch, setSupplierSearch] = useState('');
+  const supplier = fixedSupplier ?? supplierOptions?.find((option) => option.id === supplierId);
+  const rates = new Map(supplier?.rates.map((rate) => [rate.productId, rate]));
+  if (oldPurchase && oldPurchase.supplierId === supplier?.id) rates.set(oldPurchase.productId, oldPurchase.rate);
+  const [productId, setProductId] = useState(oldPurchase?.productId ?? fixedSupplier?.rates[0]?.productId ?? '');
   const [quantity, setQuantity] = useState(oldPurchase ? String(oldPurchase.quantity) : '');
   const [fat, setFat] = useState(oldPurchase?.fat === undefined ? '' : String(oldPurchase.fat));
   const [snf, setSnf] = useState(oldPurchase?.snf === undefined ? '' : String(oldPurchase.snf));
@@ -178,16 +187,25 @@ export function SupplierTransactionForm({ supplier, products, purchase, transact
   const unit = products.find((product) => product.id === productId)?.unit;
   const qty = parseDecimal(quantity);
   const fatValue = rate?.kind === 'fat_snf' ? parseDecimal(fat) : undefined;
-  const snfValue = rate?.kind === 'fat_snf' && rate.snfPaise !== undefined ? parseDecimal(snf) : undefined;
+  const snfValue = rate?.kind === 'fat_snf' && snf.trim() ? parseDecimal(snf) : undefined;
+  const search = supplierSearch.trim().toLowerCase();
+  const matchingSuppliers = supplierOptions?.filter(({ code, name }) =>
+    code.toLowerCase().includes(search) || name.toLowerCase().includes(search));
 
-  function purchaseAmounts() {
+  function pickProduct(id: string) {
+    setProductId(id);
+    setFat('');
+    setSnf('');
+  }
+
+  function purchaseAmounts(units: number) {
     if (!rate) throw new Error(t('supplier_rate_required'));
-    return supplierPurchaseAmounts(rate, qty, fatValue, snfValue);
+    return supplierPurchaseAmounts(rate, units, fatValue, snfValue);
   }
 
   let preview: ReturnType<typeof supplierPurchaseAmounts> | undefined;
-  if (purchase && rate && quantity) {
-    try { preview = purchaseAmounts(); } catch { /* The form can still be incomplete. */ }
+  if (purchase && rate) {
+    try { preview = purchaseAmounts(quantity.trim() ? qty : 1); } catch { /* The form can still be incomplete. */ }
   }
   const unitPaise = rate?.kind === 'fixed' ? rate.unitPaise : preview?.unitPaise;
 
@@ -196,8 +214,10 @@ export function SupplierTransactionForm({ supplier, products, purchase, transact
     const common = { date, note: note.trim() || undefined };
     let details: SupplierTransactionInput;
     try {
+      if (!supplier) throw new Error(t('purchase_select_supplier'));
       if (purchase) {
-        purchaseAmounts();
+        if (!productId) throw new Error(t('purchase_select_product'));
+        purchaseAmounts(qty);
         details = { ...common, kind: 'purchase', productId, quantity: qty, fat: fatValue, snf: snfValue };
       } else {
         const amountPaise = parseMoney(amount);
@@ -215,8 +235,37 @@ export function SupplierTransactionForm({ supplier, products, purchase, transact
   }
 
   return (
-    <DeliverySheet title={t(transaction ? 'edit_supplier_transaction' : purchase ? 'add_supplier_purchase' : 'pay_supplier')}
+    <DeliverySheet title={t(transaction ? purchase ? 'purchase_edit' : 'edit_supplier_transaction' : purchase ? 'add_supplier_purchase' : 'pay_supplier')}
       onClose={() => { if (!busy.current) onClose(); }}>
+      {supplierOptions && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: supplierOpen }}
+            style={[styles.input, styles.control]} disabled={save.isPending} onPress={() => setSupplierOpen(!supplierOpen)}>
+            <Text style={styles.link}>{supplier ? `${supplier.name} · ${supplier.code}` : t('purchase_select_supplier')} ▾</Text>
+          </Pressable>
+          {supplierOpen && (
+            <View style={styles.panel}>
+              <Field label={t('purchase_supplier_search')} value={supplierSearch} onChange={setSupplierSearch} disabled={save.isPending} />
+              {!matchingSuppliers?.length && <Text style={styles.caption}>{t('supplier_empty')}</Text>}
+              {matchingSuppliers?.map((option) => (
+                <Pressable key={option.id} accessibilityRole="radio" accessibilityState={{ checked: option.id === supplierId }}
+                  style={[styles.supplierOption, option.id === supplierId && styles.selected]} disabled={save.isPending}
+                  onPress={() => {
+                    if (option.id !== supplierId) {
+                      setSupplierId(option.id);
+                      pickProduct(option.rates.length === 1 ? option.rates[0].productId : '');
+                    }
+                    setSupplierSearch('');
+                    setSupplierOpen(false);
+                  }}>
+                  <Text style={styles.label}>{option.name}</Text>
+                  <Text style={styles.caption}>{option.code}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </>
+      )}
       <Pressable accessibilityRole="button" style={[styles.input, styles.control]} disabled={save.isPending} onPress={() => setDateOpen(!dateOpen)}>
         <Text style={styles.link}>{t('entry_date')} · {formatDate(date)} ▾</Text>
       </Pressable>
@@ -224,13 +273,15 @@ export function SupplierTransactionForm({ supplier, products, purchase, transact
         setDate(dateString);
         setDateOpen(false);
       }} />}
-      {purchase ? (
+      {purchase ? supplier && (
         <>
+          <Text style={styles.label}>{t('purchase_select_product')}</Text>
           <View style={styles.choices}>
             {[...rates.values()].map((option) => {
               const product = products.find((entry) => entry.id === option.productId);
               return <Choice key={option.productId} text={(language === 'hi' ? product?.nameHi : product?.nameEn) ?? option.productId}
-                disabled={save.isPending} selected={productId === option.productId} onPress={() => setProductId(option.productId)} />;
+                disabled={save.isPending} selected={productId === option.productId}
+                onPress={() => { if (productId !== option.productId) pickProduct(option.productId); }} />;
             })}
           </View>
           <Field label={unit ? `${t('quantity')} (${t(`unit_${unit}`)})` : t('quantity')}
@@ -238,13 +289,13 @@ export function SupplierTransactionForm({ supplier, products, purchase, transact
           {rate?.kind === 'fat_snf' && (
             <>
               <Field label="FAT %" value={fat} onChange={setFat} keyboardType="decimal-pad" disabled={save.isPending} />
-              {rate.snfPaise !== undefined && <Field label="SNF %" value={snf} onChange={setSnf} keyboardType="decimal-pad" disabled={save.isPending} />}
+              <Field label={t('purchase_snf_optional')} value={snf} onChange={setSnf} keyboardType="decimal-pad" disabled={save.isPending} />
             </>
           )}
           {unitPaise !== undefined && (
             <Text style={styles.caption}>{t('product_price')} · {formatINR(unitPaise)}</Text>
           )}
-          <Text style={styles.label}>{t('supplier_purchase_total')} · {preview ? formatINR(preview.amountPaise) : '—'}</Text>
+          <Text style={styles.label}>{t('supplier_purchase_total')} · {preview && quantity.trim() ? formatINR(preview.amountPaise) : '—'}</Text>
         </>
       ) : (
         <>
@@ -276,6 +327,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 8, backgroundColor: '#F1F5F9' },
   selected: { backgroundColor: '#DBEAFE' },
   panel: { gap: 8, padding: 9, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0' },
+  supplierOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
   link: { color: '#1D4ED8', fontWeight: '700' },
   save: { minHeight: 44, backgroundColor: '#1D4ED8', justifyContent: 'center', alignItems: 'center', borderRadius: 8 },
   saveText: { color: '#fff', fontWeight: '700' },
