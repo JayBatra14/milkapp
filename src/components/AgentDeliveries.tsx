@@ -4,13 +4,14 @@ import { Calendar } from 'react-native-calendars';
 import { summarizeAgentDeliveries } from '../domain/agentDeliveries';
 import { endOfMonth, formatDate, formatMonthYear, nextMonthStart, prevMonthStart, startOfMonth, today } from '../domain/dates';
 import { formatINR } from '../domain/money';
-import type { Agent } from '../domain/types';
+import type { Agent, Product } from '../domain/types';
 import { useOrdersInRange } from '../hooks/useOrders';
 import { useTranslation } from '../i18n';
 import { DeliverySheet } from './DeliverySheets';
 
-export function AgentDeliveries({ agents }: { agents: Agent[] }) {
-  const { t } = useTranslation();
+export function AgentDeliveries({ agents, products }: { agents: Agent[]; products: ReadonlyMap<string, Product> }) {
+  const { t, language } = useTranslation();
+  const quantityFormat = new Intl.NumberFormat(language === 'hi' ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 6 });
   const [date, setDate] = useState(today);
   const [monthly, setMonthly] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -52,15 +53,32 @@ export function AgentDeliveries({ agents }: { agents: Agent[] }) {
       ) : !shownAgents.length ? <Text style={styles.secondary}>{t('empty_state')}</Text> : shownAgents.map((agent) => {
         const summary = summaries.get(agent.id);
         return (
-          <View key={agent.id} style={[styles.row, styles.agent]}>
-            <View style={styles.grow}>
-              <Text style={styles.name}>{agent.name}</Text>
-              <Text style={styles.secondary}>{t('agent_delivered_count', { count: summary?.completed ?? 0 })}</Text>
+          <View key={agent.id} style={styles.agent}>
+            <View style={styles.row}>
+              <View style={styles.grow}>
+                <Text style={styles.name}>{agent.name}</Text>
+                <Text style={styles.secondary}>{t('agent_delivered_count', { count: summary?.completed ?? 0 })}</Text>
+              </View>
+              <View style={styles.value}>
+                <Text style={styles.name}>{formatINR(summary?.valuePaise ?? 0)}</Text>
+                <Text style={styles.secondary}>{t('delivery_value')}</Text>
+              </View>
             </View>
-            <View style={styles.value}>
-              <Text style={styles.name}>{formatINR(summary?.valuePaise ?? 0)}</Text>
-              <Text style={styles.secondary}>{t('delivery_value')}</Text>
-            </View>
+            {!!summary?.products.size && (
+              <View style={styles.products}>
+                {[...summary.products].map(([id, total]) => {
+                  const product = products.get(id);
+                  const name = (language === 'hi' ? product?.nameHi : product?.nameEn) ?? id;
+                  const quantity = quantityFormat.format(total.quantity);
+                  return (
+                    <View key={id} style={styles.row}>
+                      <Text style={[styles.secondary, styles.grow]}>{name} · {quantity}{product ? ` ${t(`unit_${product.unit}`)}` : ''}</Text>
+                      <Text style={styles.secondary}>{formatINR(total.valuePaise)}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         );
       })}
@@ -88,5 +106,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 44, borderRadius: 8, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: '#DBEAFE' },
   control: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#F1F5F9' },
-  agent: { paddingTop: 10, borderTopWidth: 1, borderColor: '#E2E8F0' },
+  agent: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderColor: '#E2E8F0' },
+  products: { gap: 5, padding: 8, backgroundColor: '#F8FAFC', borderRadius: 8 },
 });

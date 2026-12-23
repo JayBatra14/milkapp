@@ -12,6 +12,7 @@ import { today } from '../../domain/dates';
 import { refreshBills } from './billingState';
 import { entrySlotKey } from '../../domain/monthlyEntries';
 import { isDeliverySkipped } from '../../domain/deliveryPlanning';
+import type { Supplier, SupplierTransaction } from '../../domain/suppliers';
 
 const STORAGE_KEY = 'dairy_ledger_mock_store_v1';
 const MOCK_DELAY_MS = 300;
@@ -19,6 +20,8 @@ const MOCK_DELAY_MS = 300;
 export const emitter = new EventEmitter();
 
 export interface StoreState {
+  suppliers?: Supplier[];
+  supplierTransactions?: SupplierTransaction[];
   settings: ShopSettings;
   users: User[];
   agents: Agent[];
@@ -112,7 +115,7 @@ export async function resetStore(): Promise<void> {
     'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
-    'products:changed', 'agent-payouts:changed', 'customer-rates:changed', 'delivery-planning:changed',
+    'products:changed', 'agent-payouts:changed', 'customer-rates:changed', 'delivery-planning:changed', 'suppliers:changed',
   ];
   await setState(() => defaultState(), allEvents);
 }

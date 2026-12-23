@@ -13,6 +13,7 @@ const icons = {
   rate: require('../../assets/actions/rate.png'),
   deactivate: require('../../assets/actions/deactivate.png'),
   delete: require('../../assets/actions/delete.png'),
+  supplier: require('../../assets/actions/supplier.png'),
 };
 
 type IconName = keyof typeof icons;

@@ -1,6 +1,7 @@
 import { DateString } from '../../domain/types';
 import type { BottleBalance } from '../../domain/bottles';
 import type { MonthlyEntryChange } from '../../domain/monthlyEntries';
+import type { Supplier, SupplierDetails, SupplierTransaction, SupplierTransactionInput } from '../../domain/suppliers';
 import {
   Agent, Product, ProductPrice, Customer, StandingOrderLine,
   CustomerHoliday, AgentLeave, Order, Bill, Payment, AppNotification,
@@ -44,6 +45,14 @@ export interface DeliveryPlanningRepo {
   saveRoute(agentId: string, customerIds: string[]): Promise<void>;
   getSkips(date: DateString): Promise<DeliverySkip[]>;
   setSkipped(customerId: string, date: DateString, skipped: boolean): Promise<void>;
+}
+
+export interface SupplierRepo {
+  getAll(): Promise<{ suppliers: Supplier[]; transactions: SupplierTransaction[] }>;
+  saveSupplier(details: SupplierDetails, id?: string): Promise<void>;
+  archiveSupplier(id: string): Promise<void>;
+  saveTransaction(supplierId: string, details: SupplierTransactionInput, id?: string): Promise<void>;
+  deleteTransaction(supplierId: string, id: string): Promise<void>;
 }
 
 export interface CustomerRateRepo {
@@ -168,6 +177,7 @@ export interface SettingsRepo {
 }
 
 export type StoreEvent =
+  | 'suppliers:changed'
   | 'delivery-planning:changed'
   | 'customer-rates:changed'
   | 'agent-payouts:changed'

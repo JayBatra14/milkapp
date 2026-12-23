@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { DashboardBottleCard } from '../../../../src/components/DashboardBottleCard';
 import { ScheduledProductsCalendar } from '../../../../src/components/ScheduledProductsCalendar';
 import { AgentDeliveries } from '../../../../src/components/AgentDeliveries';
+import { ActionIcon } from '../../../../src/components/ActionIcon';
 import { bottleTrackingEnabled } from '../../../../src/hooks/useBottles';
 import { useDashboard } from '../../../../src/hooks/useDashboard';
 import { useAgents } from '../../../../src/hooks/useAgents';
@@ -91,9 +92,9 @@ export default function OwnerDashboardScreen() {
             <Text style={styles.quickBtnIcon}>💵</Text>
             <Text style={styles.quickBtnText}>Payments</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/reports' as any)}>
-            <Text style={styles.quickBtnIcon}>📈</Text>
-            <Text style={styles.quickBtnText}>{t('reports_title')}</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.quickBtn} onPress={() => router.push('/(owner)/suppliers')}>
+            <View style={styles.quickActionIcon}><ActionIcon name="supplier" size={22} /></View>
+            <Text style={styles.quickBtnText}>{t('suppliers_title')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/calendar' as any)}>
             <Text style={styles.quickBtnIcon}>📅</Text>
@@ -202,7 +203,7 @@ export default function OwnerDashboardScreen() {
         </View>
 
         <ScheduledProductsCalendar products={productMap} />
-        <AgentDeliveries agents={agents} />
+        <AgentDeliveries agents={agents} products={productMap} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -231,6 +232,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', minWidth: 64,
   },
   quickBtnIcon: { fontSize: 20, marginBottom: 2 },
+  quickActionIcon: { height: 26, justifyContent: 'center', marginBottom: 2 },
   quickBtnText: { fontSize: 11, fontWeight: '600', color: '#334155' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginTop: 4 },
   kpiGrid: { flexDirection: 'row', gap: 10 },
