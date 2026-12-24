@@ -3,12 +3,13 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleShee
 import { Calendar } from 'react-native-calendars';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { IconButton } from '../../../../src/components/ActionIcon';
+import { ActionIcon, IconButton } from '../../../../src/components/ActionIcon';
 import { DeliverySheet } from '../../../../src/components/DeliverySheets';
+import { SupplierBalanceBadge, SupplierIdentity } from '../../../../src/components/SupplierCardDetails';
 import { SupplierTransactionForm } from '../../../../src/components/SupplierForms';
 import { endOfMonth, formatDate, formatMonthYear, startOfMonth, today } from '../../../../src/domain/dates';
 import { formatINR } from '../../../../src/domain/money';
-import { supplierCycle, type Supplier, type SupplierPurchase, type SupplierTransaction } from '../../../../src/domain/suppliers';
+import { supplierCycle, type SupplierPurchase, type SupplierTransaction } from '../../../../src/domain/suppliers';
 import { useProducts } from '../../../../src/hooks/useProducts';
 import { suppliersEnabled, useSupplierChange, useSuppliers } from '../../../../src/hooks/useSuppliers';
 import { useTranslation } from '../../../../src/i18n';
@@ -73,15 +74,6 @@ export default function OwnerPurchaseScreen() {
     ]);
   }
 
-  function supplierHeading(supplier: Supplier) {
-    return (
-      <View style={styles.grow}>
-        <Text style={styles.heading}>{supplier.name}</Text>
-        <Text style={styles.muted}>{supplier.code}{supplier.archived ? ` · ${t('supplier_archived')}` : ''}</Text>
-      </View>
-    );
-  }
-
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
@@ -133,6 +125,7 @@ export default function OwnerPurchaseScreen() {
                     </View>
                     <View style={styles.row}>
                       <Pressable accessibilityRole="button" style={[styles.control, styles.grow]} onPress={() => setCalendarOpen(true)}>
+                        <ActionIcon name="calendar" size={16} />
                         <Text style={styles.link}>{period === 'daily' ? formatDate(date) : formatMonthYear(date)} ▾</Text>
                       </Pressable>
                       {selectedDate && <Pressable accessibilityRole="button" style={styles.control}
@@ -140,18 +133,20 @@ export default function OwnerPurchaseScreen() {
                         <Text style={styles.link}>{t(period === 'daily' ? 'tab_today' : 'purchase_this_month')}</Text>
                       </Pressable>}
                     </View>
-                    <View style={styles.row}>
-                      <Text style={[styles.muted, styles.grow]}>{t('supplier_purchase_total')}</Text>
-                      <Text style={styles.heading}>{formatINR(sections.reduce((sum, section) => sum + section.totalPaise, 0))}</Text>
+                    <View style={[styles.row, styles.periodTotal]}>
+                      <Text style={[styles.totalLabel, styles.grow]}>{t('supplier_purchase_total')}</Text>
+                      <Text style={styles.totalValue}>{formatINR(sections.reduce((sum, section) => sum + section.totalPaise, 0))}</Text>
                     </View>
                   </View>
                 )}
                 ListEmptyComponent={<Text style={styles.message}>{t('purchase_empty_period')}</Text>}
                 renderSectionHeader={({ section }) => (
                   <View style={[styles.row, styles.groupHeader]}>
-                    {supplierHeading(section.supplier)}
-                    <Text accessibilityLabel={`${t('supplier_purchase_total')} ${formatINR(section.totalPaise)}`}
-                      style={styles.heading}>{formatINR(section.totalPaise)}</Text>
+                    <SupplierIdentity supplier={section.supplier} />
+                    <View style={styles.right}>
+                      <Text style={styles.muted}>{t('supplier_purchase_total')}</Text>
+                      <Text style={styles.heading}>{formatINR(section.totalPaise)}</Text>
+                    </View>
                   </View>
                 )}
                 renderItem={({ item, section }) => {
@@ -164,18 +159,22 @@ export default function OwnerPurchaseScreen() {
                         <Text style={[styles.heading, styles.grow]}>{name}</Text>
                         <Text style={styles.heading}>{formatINR(item.amountPaise)}</Text>
                       </View>
-                      <Text style={styles.muted}>{quantityFormat.format(item.quantity)}{unit} × {formatINR(item.unitPaise)}</Text>
-                      {period === 'monthly' && <Text style={styles.muted}>{formatDate(item.date)}</Text>}
-                      {item.rate.kind === 'fat_snf' && (
-                        <Text style={styles.muted}>FAT {item.fat}%{item.snf === undefined ? '' : ` · SNF ${item.snf}%`}</Text>
-                      )}
-                      {!!item.note && <Text style={styles.note}>{item.note}</Text>}
-                      {!section.supplier.archived && (
-                        <View style={styles.tools}>
-                          <IconButton name="edit" label={t('purchase_edit')} disabled={change.isPending} onPress={() => setForm({ purchase: item })} />
-                          <IconButton name="delete" label={t('purchase_delete')} disabled={change.isPending} tone="danger" onPress={() => remove(item)} />
+                      <View style={styles.row}>
+                        <View style={styles.grow}>
+                          <Text style={styles.muted}>{quantityFormat.format(item.quantity)}{unit} × {formatINR(item.unitPaise)}</Text>
+                          {period === 'monthly' && <Text style={styles.muted}>{formatDate(item.date)}</Text>}
+                          {item.rate.kind === 'fat_snf' && (
+                            <Text style={styles.muted}>FAT {item.fat}%{item.snf === undefined ? '' : ` · SNF ${item.snf}%`}</Text>
+                          )}
                         </View>
-                      )}
+                        {!section.supplier.archived && (
+                          <View style={styles.tools}>
+                            <IconButton name="edit" label={`${t('purchase_edit')} · ${name}`} disabled={change.isPending} onPress={() => setForm({ purchase: item })} />
+                            <IconButton name="delete" label={`${t('purchase_delete')} · ${name}`} disabled={change.isPending} tone="danger" onPress={() => remove(item)} />
+                          </View>
+                        )}
+                      </View>
+                      {!!item.note && <Text style={[styles.note, styles.purchaseNote]}>{item.note}</Text>}
                     </View>
                   );
                 }}
@@ -185,16 +184,11 @@ export default function OwnerPurchaseScreen() {
                 <Text style={styles.muted}>{t('purchase_dues_as_of', { date: formatDate(currentDate) })}</Text>
                 {!suppliers.length && <Text style={styles.message}>{t('supplier_empty')}</Text>}
                 {suppliers.map((supplier) => {
-                  const { owedPaise, creditPaise } = supplierCycle(transactionsBySupplier.get(supplier.id) ?? [], currentDate);
+                  const balance = supplierCycle(transactionsBySupplier.get(supplier.id) ?? [], currentDate);
                   return (
                     <View key={supplier.id} style={[styles.row, styles.dueCard]}>
-                      {supplierHeading(supplier)}
-                      <View style={styles.right}>
-                        <Text style={styles.muted}>{t(creditPaise ? 'supplier_credit' : 'supplier_owed')}</Text>
-                        <Text style={[styles.heading, owedPaise > 0 && styles.owed, creditPaise > 0 && styles.credit]}>
-                          {formatINR(creditPaise || owedPaise)}
-                        </Text>
-                      </View>
+                      <SupplierIdentity supplier={supplier} />
+                      <SupplierBalanceBadge {...balance} />
                     </View>
                   );
                 })}
@@ -228,20 +222,22 @@ const styles = StyleSheet.create({
   viewTabs: { flexDirection: 'row', paddingHorizontal: 14, paddingBottom: 10, gap: 8, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#E2E8F0' },
   tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: 8, backgroundColor: '#F1F5F9' },
   selected: { backgroundColor: '#DBEAFE' },
-  control: { minHeight: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9', borderRadius: 8, paddingHorizontal: 10 },
+  control: { minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, backgroundColor: '#F1F5F9', borderRadius: 8, paddingHorizontal: 10 },
   primary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: '#1D4ED8', borderRadius: 8, flexShrink: 1 },
   primaryText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   disabled: { opacity: 0.5 },
   link: { color: '#1D4ED8', fontWeight: '700', textAlign: 'center' },
   content: { padding: 14, paddingBottom: 24 },
   filters: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 8, padding: 10 },
+  periodTotal: { padding: 10, backgroundColor: '#EFF6FF', borderRadius: 8 },
+  totalLabel: { color: '#1E3A8A', fontWeight: '600', fontSize: 13 },
+  totalValue: { color: '#1E3A8A', fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   grow: { flex: 1 },
   right: { alignItems: 'flex-end', flexShrink: 1 },
-  groupHeader: { marginTop: 14, padding: 12, backgroundColor: '#EAF1FB', borderTopLeftRadius: 10, borderTopRightRadius: 10 },
-  purchase: { padding: 12, gap: 4, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#E2E8F0' },
+  groupHeader: { marginTop: 16, marginBottom: 6, padding: 10, backgroundColor: '#EAF1FB', borderRadius: 10 },
+  purchase: { marginBottom: 6, paddingHorizontal: 12, paddingVertical: 9, gap: 2, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10 },
+  purchaseNote: { padding: 7, backgroundColor: '#F8FAFC', borderRadius: 6 },
   tools: { flexDirection: 'row', justifyContent: 'flex-end' },
-  dueCard: { marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
-  owed: { color: '#B91C1C' },
-  credit: { color: '#047857' },
+  dueCard: { marginBottom: 8, padding: 11, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
 });

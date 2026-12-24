@@ -1,16 +1,26 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useBottleBalances } from '../hooks/useBottles';
+import { summarizeAgentBottles } from '../domain/bottles';
+import type { Agent } from '../domain/types';
+import { useAgentBottleHandoffs, useBottleBalances } from '../hooks/useBottles';
 import { useCustomers } from '../hooks/useCustomers';
 import { useTranslation } from '../i18n';
 import { BottleCounts } from './BottleCounts';
 import { DeliverySheet } from './DeliverySheets';
 
-export function DashboardBottleCard() {
+export function DashboardBottleCard({ agents }: { agents: ReadonlyMap<string, Agent> }) {
   const { t } = useTranslation();
   const balances = useBottleBalances();
+  const handoffs = useAgentBottleHandoffs();
   const customers = useCustomers();
-  const [showCustomers, setShowCustomers] = useState(false);
+  const [openBreakdown, setOpenBreakdown] = useState<'customers' | 'agents'>();
+  const agentBreakdown = [...summarizeAgentBottles(handoffs.data ?? [])].map(([agentId, counts]) => ({
+    agentId, name: agents.get(agentId)?.name ?? agentId, counts,
+  })).sort((a, b) => a.name.localeCompare(b.name));
+  const agentCounts = agentBreakdown.reduce((total, { counts }) => ({
+    given: total.given + counts.given,
+    returned: total.returned + counts.returned,
+  }), { given: 0, returned: 0 });
   const counts = Object.values(balances.data ?? {}).reduce((total, balance) => ({
     given: total.given + balance.given,
     pending: total.pending + balance.pending,
@@ -23,18 +33,34 @@ export function DashboardBottleCard() {
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.title}>{t('bottle_tracking')}</Text>
+      <Text style={styles.name}>{t('bottle_customer_totals')}</Text>
       {balances.data ? (
         <>
           <BottleCounts balance={counts} />
-          <Pressable accessibilityRole="button" style={styles.button} onPress={() => setShowCustomers(true)}>
+          <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpenBreakdown('customers')}>
             <Text style={styles.link}>{t('bottle_customer_breakdown')} ›</Text>
           </Pressable>
         </>
       ) : balances.isError ? (
         <Text accessibilityRole="button" style={styles.link} onPress={() => void balances.refetch()}>{t('retry')}</Text>
       ) : <ActivityIndicator color="#2563EB" />}
-      {showCustomers && (
-        <DeliverySheet title={t('bottle_customer_breakdown')} onClose={() => setShowCustomers(false)}>
+      <View style={styles.agentSection}>
+        <Text style={styles.name}>{t('bottle_agent_totals')}</Text>
+        {handoffs.data ? (
+          <>
+            <AgentBottleCounts {...agentCounts} />
+            {!!agentBreakdown.length && (
+              <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpenBreakdown('agents')}>
+                <Text style={styles.link}>{t('bottle_agent_breakdown')} ›</Text>
+              </Pressable>
+            )}
+          </>
+        ) : handoffs.isError ? (
+          <Text accessibilityRole="button" style={styles.link} onPress={() => void handoffs.refetch()}>{t('retry')}</Text>
+        ) : <ActivityIndicator color="#2563EB" />}
+      </View>
+      {openBreakdown === 'customers' && (
+        <DeliverySheet title={t('bottle_customer_breakdown')} onClose={() => setOpenBreakdown(undefined)}>
           {customers.isLoading ? <ActivityIndicator color="#2563EB" /> : customers.isError && !customers.data ? (
             <Text accessibilityRole="button" style={styles.link} onPress={() => void customers.refetch()}>{t('retry')}</Text>
           ) : breakdown.length ? breakdown.map(({ customer, balance }) => (
@@ -45,6 +71,26 @@ export function DashboardBottleCard() {
           )) : <Text style={styles.empty}>{t('no_tracked_bottles')}</Text>}
         </DeliverySheet>
       )}
+      {openBreakdown === 'agents' && (
+        <DeliverySheet title={t('bottle_agent_breakdown')} onClose={() => setOpenBreakdown(undefined)}>
+          {agentBreakdown.map(({ agentId, name, counts }) => (
+            <View key={agentId} style={styles.customer}>
+              <Text style={styles.name}>{name}</Text>
+              <AgentBottleCounts {...counts} />
+            </View>
+          ))}
+        </DeliverySheet>
+      )}
+    </View>
+  );
+}
+
+function AgentBottleCounts({ given, returned }: { given: number; returned: number }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.counts}>
+      <Text style={styles.empty}>{t('bottle_total_handed_out')} <Text style={styles.value}>{given}</Text></Text>
+      <Text style={styles.empty}>{t('agent_bottles_returned')} <Text style={styles.value}>{returned}</Text></Text>
     </View>
   );
 }
@@ -56,5 +102,8 @@ const styles = StyleSheet.create({
   button: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   link: { color: '#1E40AF', fontWeight: '700' },
   customer: { gap: 5, paddingVertical: 8, borderBottomWidth: 1, borderColor: '#E2E8F0' },
+  agentSection: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderColor: '#BFDBFE' },
+  counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
+  value: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   empty: { color: '#475569' },
 });

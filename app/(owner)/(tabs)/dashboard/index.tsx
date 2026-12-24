@@ -92,7 +92,7 @@ export default function OwnerDashboardScreen() {
             <Text style={styles.quickBtnIcon}>💵</Text>
             <Text style={styles.quickBtnText}>Payments</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" style={styles.quickBtn} onPress={() => router.push('/(owner)/suppliers')}>
+          <TouchableOpacity accessibilityRole="button" style={[styles.quickBtn, styles.supplierQuickBtn]} onPress={() => router.push('/(owner)/suppliers')}>
             <View style={styles.quickActionIcon}><ActionIcon name="supplier" size={22} /></View>
             <Text style={styles.quickBtnText}>{t('suppliers_title')}</Text>
           </TouchableOpacity>
@@ -154,7 +154,7 @@ export default function OwnerDashboardScreen() {
           </View>
         </View>
 
-        {bottleTrackingEnabled && <DashboardBottleCard />}
+        {bottleTrackingEnabled && <DashboardBottleCard agents={agentMap} />}
 
         <View style={styles.alertRow}>
           <TouchableOpacity accessibilityRole="button" style={styles.alertCard} onPress={() => router.push('/(owner)/agent-leave')}>
@@ -233,6 +233,7 @@ const styles = StyleSheet.create({
   },
   quickBtnIcon: { fontSize: 20, marginBottom: 2 },
   quickActionIcon: { height: 26, justifyContent: 'center', marginBottom: 2 },
+  supplierQuickBtn: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
   quickBtnText: { fontSize: 11, fontWeight: '600', color: '#334155' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginTop: 4 },
   kpiGrid: { flexDirection: 'row', gap: 10 },

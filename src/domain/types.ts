@@ -98,12 +98,18 @@ export interface CustomerRate {
   pricePaise: Paise | null;
 }
 
+export interface DeliveryLocation {
+  latitude: number;
+  longitude: number;
+}
+
 export interface Customer {
   id: string;
   name: string;
   phone: string;
   address: string;
   landmark?: string;
+  deliveryLocation?: DeliveryLocation;
   agentId: string;
   status: CustomerStatus;
   /** Positive = customer owes money; negative = advance received */

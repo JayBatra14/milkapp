@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { summarizeAgentDeliveries } from '../domain/agentDeliveries';
+import { summarizeAgentBottles } from '../domain/bottles';
 import { endOfMonth, formatDate, formatMonthYear, nextMonthStart, prevMonthStart, startOfMonth, today } from '../domain/dates';
 import { formatINR } from '../domain/money';
 import type { Agent, Product } from '../domain/types';
 import { useOrdersInRange } from '../hooks/useOrders';
+import { bottleTrackingEnabled, useAgentBottleHandoffs } from '../hooks/useBottles';
 import { useTranslation } from '../i18n';
 import { DeliverySheet } from './DeliverySheets';
+import { AgentBottleHandoffSheet } from './AgentBottleHandoffSheet';
+import { IconButton } from './ActionIcon';
 
 export function AgentDeliveries({ agents, products }: { agents: Agent[]; products: ReadonlyMap<string, Product> }) {
   const { t, language } = useTranslation();
@@ -15,13 +19,16 @@ export function AgentDeliveries({ agents, products }: { agents: Agent[]; product
   const [date, setDate] = useState(today);
   const [monthly, setMonthly] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [bottleAgent, setBottleAgent] = useState<Agent>();
   const month = startOfMonth(date);
   const currentDate = today();
   const currentMonth = startOfMonth(currentDate);
   const monthEnd = month === currentMonth ? currentDate : endOfMonth(month);
   const orders = useOrdersInRange(monthly ? month : date, monthly ? monthEnd : date);
+  const handoffs = useAgentBottleHandoffs();
+  const bottles = summarizeAgentBottles(handoffs.data ?? [], monthly ? month : date, monthly ? monthEnd : date);
   const summaries = summarizeAgentDeliveries(orders.data ?? []);
-  const shownAgents = agents.filter((agent) => (agent.isActive && !agent.isArchived) || (summaries.get(agent.id)?.completed ?? 0) > 0);
+  const shownAgents = agents.filter((agent) => (agent.isActive && !agent.isArchived) || (summaries.get(agent.id)?.completed ?? 0) > 0 || bottles.has(agent.id));
 
   return (
     <View style={styles.card}>
@@ -48,10 +55,16 @@ export function AgentDeliveries({ agents, products }: { agents: Agent[]; product
         <Pressable accessibilityRole="button" accessibilityLabel={`${t('choose_date')} · ${formatDate(date)}`} style={styles.control}
           onPress={() => setPickerOpen(true)}><Text style={styles.link}>{formatDate(date)} ▾</Text></Pressable>
       )}
+      {bottleTrackingEnabled && handoffs.isError && !handoffs.data && (
+        <Pressable accessibilityRole="button" onPress={() => void handoffs.refetch()}>
+          <Text style={styles.link}>{t('agent_bottles_title')} · {t('retry')}</Text>
+        </Pressable>
+      )}
       {orders.isPending ? <ActivityIndicator color="#2563EB" /> : orders.isError && !orders.data ? (
         <Pressable accessibilityRole="button" onPress={() => void orders.refetch()}><Text style={styles.link}>{t('error')} · {t('retry')}</Text></Pressable>
       ) : !shownAgents.length ? <Text style={styles.secondary}>{t('empty_state')}</Text> : shownAgents.map((agent) => {
         const summary = summaries.get(agent.id);
+        const bottleTotals = bottles.get(agent.id);
         return (
           <View key={agent.id} style={styles.agent}>
             <View style={styles.row}>
@@ -79,6 +92,19 @@ export function AgentDeliveries({ agents, products }: { agents: Agent[]; product
                 })}
               </View>
             )}
+            {bottleTrackingEnabled && handoffs.data && (
+              <View style={[styles.row, styles.bottles]}>
+                <View style={styles.grow}>
+                  <Text style={styles.secondary}>{t('agent_bottles_given')}</Text>
+                  <Text style={styles.name}>{bottleTotals?.given ?? 0}</Text>
+                </View>
+                <View style={styles.grow}>
+                  <Text style={styles.secondary}>{t('agent_bottles_returned')}</Text>
+                  <Text style={styles.name}>{bottleTotals?.returned ?? 0}</Text>
+                </View>
+                <IconButton name={bottleTotals ? 'edit' : 'add'} label={t('agent_bottles_record')} onPress={() => setBottleAgent(agent)} />
+              </View>
+            )}
           </View>
         );
       })}
@@ -89,6 +115,10 @@ export function AgentDeliveries({ agents, products }: { agents: Agent[]; product
             setPickerOpen(false);
           }} />
         </DeliverySheet>
+      )}
+      {bottleAgent && handoffs.data && (
+        <AgentBottleHandoffSheet agent={bottleAgent} initialDate={date} handoffs={handoffs.data}
+          onClose={() => setBottleAgent(undefined)} onSaved={(savedDate) => { setDate(savedDate); setBottleAgent(undefined); }} />
       )}
     </View>
   );
@@ -108,4 +138,5 @@ const styles = StyleSheet.create({
   control: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#F1F5F9' },
   agent: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderColor: '#E2E8F0' },
   products: { gap: 5, padding: 8, backgroundColor: '#F8FAFC', borderRadius: 8 },
+  bottles: { paddingLeft: 9, paddingVertical: 3, backgroundColor: '#EFF6FF', borderRadius: 8 },
 });

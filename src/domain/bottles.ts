@@ -1,4 +1,23 @@
-import type { Order } from './types';
+import type { DateString, Order } from './types';
+
+export interface AgentBottleHandoff {
+  agentId: string;
+  date: DateString;
+  given: number;
+  returned: number;
+}
+
+export function summarizeAgentBottles(entries: readonly AgentBottleHandoff[], start?: DateString, end?: DateString) {
+  const totals = new Map<string, { given: number; returned: number }>();
+  for (const entry of entries) {
+    if ((start && entry.date < start) || (end && entry.date > end)) continue;
+    const total = totals.get(entry.agentId) ?? { given: 0, returned: 0 };
+    total.given += entry.given;
+    total.returned += entry.returned;
+    totals.set(entry.agentId, total);
+  }
+  return totals;
+}
 
 export interface BottleBalance {
   given: number;

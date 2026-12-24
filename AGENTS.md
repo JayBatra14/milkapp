@@ -1,39 +1,43 @@
 # Dairy Ledger (AGENTS.md)
 
-This is an Expo/React Native mobile application built for dairy shop owners and delivery agents.
+Dairy Ledger is an Expo and React Native app for dairy shop owners and delivery agents. See [README.md](README.md) for setup and feature navigation.
 
-## Project Guidelines & Strict Rules
+## Expo Go
 
-1. **Expo Go Compatibility**:
-   - The application **MUST** run in Expo Go without native build steps (`npx expo run:android` or Xcode/Android Studio).
-   - Only use libraries compatible with Expo Go: `@react-native-async-storage/async-storage`, `expo-print`, `expo-sharing`, `expo-file-system`, `expo-linking`, `react-native-calendars`, `eventemitter3`.
-   - Never create or edit `ios/` or `android/` directories.
+- Keep the app runnable in Expo Go. Use Expo SDK-compatible libraries and the existing package toolchain. The approved device integrations are AsyncStorage, Expo Print, Expo Sharing, Expo FileSystem, Expo Linking, Expo Location for foreground customer pin capture, and React Native Calendars. Mock change notifications use EventEmitter3.
+- Do not create or edit `ios/` or `android/`, or require `npx expo run:android`, Xcode, or Android Studio to run the app.
 
-2. **Clean Layered Architecture**:
-   - `src/domain/`: Pure TypeScript business logic and entities. **No React imports, no storage, no third-party network libraries**. All monetary calculations are in integer paise (`Paise = number`). Dates are handled in `Asia/Kolkata` as date-only `YYYY-MM-DD` strings.
-   - `src/data/repositories/`: Pure TypeScript interfaces defining repository contracts.
-   - `src/data/mock/`: Mock implementation with AsyncStorage persistence, 300ms artificial network latency, and an EventEmitter for real-time reactivity.
-   - `src/data/index.ts`: The single source of repository exports. Replacing mock data with Supabase requires editing **only** this file.
-   - `src/hooks/`: TanStack Query hooks. Screens **must only** consume data via these hooks, never importing from `src/data/mock` directly.
-   - `src/store/`: Zustand stores for client-only session and UI state (role, language, unread badge).
+## Architecture
 
-3. **Core Business Rules**:
-   - Orders snapshot product unit prices at creation time so future price changes do not modify historical order totals.
-   - Stopped customers receive no generated orders.
-   - Active customer holidays suppress order generation for those dates.
-   - Approved agent leaves automatically route orders to the designated substitute agent.
-   - Generating a bill twice updates the existing bill rather than duplicating it.
-   - Delivered orders carry forward unpaid balances from previous periods and credit payments received.
+- Keep `src/domain/` pure TypeScript with no React, storage, or network dependencies. Store money in integer paise and business dates as `YYYY-MM-DD` in Asia/Kolkata.
+- Define data contracts in `src/data/repositories/index.ts`. Select implementations in `src/data/index.ts`. Mock repositories persist via AsyncStorage, simulate latency, and emit change events. Hosted repositories live in `src/data/supabase/`. An optional repository or capability must be handled by the UI when unavailable.
+- Screens and components consume data through TanStack Query hooks in `src/hooks/`. Update shared query keys and change subscriptions when a mutation affects several screens. Zustand is for session and UI preferences. Add interface copy to both English and Hindi translations.
 
-4. **Navigation & UI Best Practices**:
-   - **Safe Area Insets for Tabs**: Both `app/(agent)/_layout.tsx` and `app/(owner)/_layout.tsx` dynamically compute `tabBarHeight` and `paddingBottom` using `useSafeAreaInsets().bottom` (`Math.max(insets.bottom, 10)`), preventing overlap with Android 3-button navigation bars and iOS home indicators.
-   - **Expo Router Tabs Sub-Routes**: Non-tab screens located in tab groups (`customers/[customerId]`, `billing/[billId]`, `today/[orderId]`, `agents/index`, etc.) are registered in `<Tabs>` using `options={{ href: null, tabBarStyle: { display: 'none' } }}` so Expo Router routes to them without bouncing back to default tab indexes.
-   - **Segment-Aware Auth Routing**: Root navigator (`app/_layout.tsx`) checks `useSegments()[0]` before issuing `router.replace` calls to avoid redirecting users who are actively browsing inside `(owner)` or `(agent)` routes.
-   - **Interactive Calendar Selection**: Date inputs for leaves and holidays utilize modal `react-native-calendars` pickers, ensuring date format compliance (`YYYY-MM-DD`) and preventing user input typos.
+## Delivery, customer, and billing rules
 
-5. **Commands**:
-   ```bash
-   npx expo start              # Start the development server
-   npx jest __tests__/domain   # Run pure domain unit tests
-   npx tsc --noEmit            # TypeScript type checking
-   ```
+- Generated orders use recurring orders, skip stopped customers and dates on customer holiday, and route approved agent leaves to the designated substitute. Single-day skips hide pending deliveries without altering completed ones. The agent's saved route order determines the ordering in Today.
+- Orders snapshot unit prices, including customer-specific rates. Updates to catalog or customer rates affect new order lines. Monthly bulk entry works through the same order repositories.
+- Customer accounts record previous dues, advances, and payments. Monthly bill generation updates the existing bill for that period and accounts for unpaid balances and payments received.
+- Customer map actions prefer a valid saved pin and fall back to the street address. GPS capture requests foreground permission on demand. The owner can save a pin and an active agent can save one for an assigned customer. Validate coordinates at the repository boundary.
+- Customer bottles given come from delivered orders. The owner can adjust the pending customer balance. Agent bottle handoffs record total given and returned per agent per date. An edit replaces that day's counts and returns can come from earlier days. Agent Deliveries and the Bottle Returns card share the handoff query. Keep customer bottle balances and agent handoffs distinct.
+
+## Supplier and purchase rules
+
+- Supplier rates use catalog products and are configured per supplier. A rate is fixed or calculated from FAT and optional SNF. Historical purchases preserve their rate snapshots when edited for the same supplier and product.
+- Purchase, payment, and advance entries use the supplier ledger. Payments and advances reduce the amount owed and any excess carries forward as advance credit. Show advances paid, amount owed, and advance credit in the monthly bill cycle. Archiving a supplier preserves transaction history.
+- Suppliers, purchases, agent payouts, bottle tracking, customer pins, agent customer creation, delivery route and skip tools, customer-specific rates, and monthly bulk entry are currently demo capabilities. The hosted backend requires its own repository and persistence support for these features.
+
+## Navigation
+
+- Keep owner and agent tab bars inset-aware for Android navigation and iOS home indicators. Register primary tabs in each role's `(tabs)/_layout.tsx`. Place detail routes in the role's outer stack with Back navigation.
+- Preserve the segment-aware auth guard in `app/_layout.tsx`. Use calendar pickers for date input and maintain accessible labels for icon actions.
+
+## Verification
+
+```bash
+npm ci --legacy-peer-deps
+npx expo start
+npm test -- --runInBand
+npx jest __tests__/domain
+npx tsc --noEmit
+```

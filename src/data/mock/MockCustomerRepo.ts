@@ -2,6 +2,7 @@ import { getState, setState, delay, genId } from './store';
 import { Customer } from '../../domain/types';
 import { AgentCustomerInput, CustomerRepo } from '../repositories/index';
 import { today } from '../../domain/dates';
+import { isDeliveryLocation } from '../../domain/customerLocation';
 
 export class MockCustomerRepo implements CustomerRepo {
   async getAll(): Promise<Customer[]> {
@@ -42,6 +43,9 @@ export class MockCustomerRepo implements CustomerRepo {
       if (!agent) throw new Error('Sign in as an active delivery agent.');
       const address = data.address.trim();
       if (!address) throw new Error('Enter the delivery address.');
+      if (data.deliveryLocation !== undefined && !isDeliveryLocation(data.deliveryLocation)) {
+        throw new Error('Invalid customer location.');
+      }
       let nextNumber = state.nextUnnamedCustomerNumber ?? 1;
       let name = data.name.trim();
       if (!name) {
@@ -52,6 +56,7 @@ export class MockCustomerRepo implements CustomerRepo {
       const date = today();
       customer = {
         id: genId('cust'), name, address, phone: data.phone.trim(), landmark: data.landmark?.trim() || undefined,
+        deliveryLocation: data.deliveryLocation && { ...data.deliveryLocation },
         agentId: agent.id, status: 'active', openingBalancePaise: 0, openingBalanceDate: date, createdAt: date,
       };
       return { ...state, customers: [...state.customers, customer], nextUnnamedCustomerNumber: nextNumber };
@@ -65,6 +70,17 @@ export class MockCustomerRepo implements CustomerRepo {
     await setState((prev) => {
       const customers = prev.customers.map((c) => {
         if (c.id !== id) return c;
+        if ('deliveryLocation' in patch) {
+          const user = prev.users.find((entry) => entry.id === prev.currentUserId);
+          const assignedAgent = user?.role === 'agent' && user.agentId === c.agentId &&
+            prev.agents.some((agent) => agent.id === user.agentId && agent.isActive && !agent.isArchived);
+          if (user?.role !== 'owner' && (!assignedAgent || Object.keys(patch).length !== 1)) {
+            throw new Error('Only the owner or the assigned agent can edit this location.');
+          }
+          if (!isDeliveryLocation(patch.deliveryLocation)) throw new Error('Invalid customer location.');
+          updated = { ...c, ...patch, id, deliveryLocation: { ...patch.deliveryLocation } };
+          return updated;
+        }
         updated = { ...c, ...patch, id };
         return updated;
       });

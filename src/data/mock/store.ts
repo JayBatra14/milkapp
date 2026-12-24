@@ -13,6 +13,7 @@ import { refreshBills } from './billingState';
 import { entrySlotKey } from '../../domain/monthlyEntries';
 import { isDeliverySkipped } from '../../domain/deliveryPlanning';
 import type { Supplier, SupplierTransaction } from '../../domain/suppliers';
+import type { AgentBottleHandoff } from '../../domain/bottles';
 
 const STORAGE_KEY = 'dairy_ledger_mock_store_v1';
 const MOCK_DELAY_MS = 300;
@@ -33,6 +34,7 @@ export interface StoreState {
   routeSequences?: Record<string, string[]>;
   deliverySkips?: Record<string, DeliverySkip>;
   returnedBottles?: Record<string, number>;
+  agentBottleHandoffs?: AgentBottleHandoff[];
   standingOrders: StandingOrderLine[];
   holidays: CustomerHoliday[];
   leaves: AgentLeave[];
@@ -112,7 +114,7 @@ async function hydrate() {
 
 export async function resetStore(): Promise<void> {
   const allEvents: StoreEvent[] = [
-    'orders:changed', 'customers:changed', 'bottles:changed', 'agents:changed',
+    'orders:changed', 'customers:changed', 'bottles:changed', 'agent-bottles:changed', 'agents:changed',
     'leaves:changed', 'holidays:changed', 'bills:changed',
     'payments:changed', 'notifications:changed', 'settings:changed',
     'products:changed', 'agent-payouts:changed', 'customer-rates:changed', 'delivery-planning:changed', 'suppliers:changed',

@@ -5,6 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { IconButton } from '../../../../src/components/ActionIcon';
+import { CustomerMapButton } from '../../../../src/components/CustomerMapButton';
 import { AddressLine } from '../../../../src/components/AddressLine';
 import { CustomerSearchInput } from '../../../../src/components/CustomerSearchInput';
 import { DeliveryOrderForm, type DeliveryDraft } from '../../../../src/components/DeliveryOrderForm';
@@ -22,7 +23,7 @@ import { useProducts } from '../../../../src/hooks/useProducts';
 import { useSettings } from '../../../../src/hooks/useSettings';
 import { useTranslation } from '../../../../src/i18n';
 import { useAuthStore } from '../../../../src/store/authStore';
-import { openDialer, openMapAddress } from '../../../../src/utils/whatsapp';
+import { openDialer } from '../../../../src/utils/whatsapp';
 
 const shiftOptions = ['all', 'morning', 'evening'] as const;
 const statusTabs = ['pending', 'delivered'] as const;
@@ -127,7 +128,7 @@ export default function AgentTodayScreen() {
             {customer && (
               <View style={styles.cardActions}>
                 <IconButton name="phone" label={t('call_customer')} disabled={!customer.phone} onPress={() => openDialer(customer.phone)} />
-                <IconButton name="pin" label={t('open_maps')} disabled={!customer.address} onPress={() => openMapAddress(customer.address, customer.landmark)} />
+                <CustomerMapButton customer={customer} />
                 <IconButton name="vacation" label={t('add_vacation')} onPress={() => setSheet({ type: 'vacation', customer })} />
                 <IconButton name="add" label={t('add_extra_products')} prominent disabled={onVacation || customer.status === 'stopped'} onPress={() => setSheet({ type: 'add', customer, order })} />
               </View>

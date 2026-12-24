@@ -14,6 +14,7 @@ import { customerEntriesEnabled, usePaymentsByCustomer } from '../hooks/usePayme
 import { useProducts } from '../hooks/useProducts';
 import { useTranslation } from '../i18n';
 import { IconButton } from './ActionIcon';
+import { CustomerMapButton } from './CustomerMapButton';
 import { CustomerEntrySheet } from './CustomerEntrySheet';
 
 type HistoryEntry = Bill | Order | Payment;
@@ -167,6 +168,7 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
   return (
     <SafeAreaView style={styles.screen}>
       <Header title={t('customers_title')} back={t('back')} onBack={() => router.back()}>
+        {customer && <CustomerMapButton customer={customer} />}
         {callCustomer && <IconButton name="phone" label={t('call_customer')} onPress={callCustomer} />}
       </Header>
       {loading ? (

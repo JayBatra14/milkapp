@@ -1,21 +1,23 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput } from 'react-native';
-import type { Customer } from '../domain/types';
-import { useCreateAgentCustomer } from '../hooks/useCustomers';
+import type { Customer, DeliveryLocation } from '../domain/types';
+import { customerLocationsEnabled, useCreateAgentCustomer } from '../hooks/useCustomers';
 import { useTranslation } from '../i18n';
 import { DeliverySheet } from './DeliverySheets';
+import { CustomerLocationField } from './CustomerLocationField';
 
 export function AgentCustomerSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (customer: Customer) => void }) {
   const { t } = useTranslation();
   const create = useCreateAgentCustomer();
   const busy = useRef(false);
   const [fields, setFields] = useState({ name: '', address: '', phone: '', landmark: '' });
+  const [location, setLocation] = useState<DeliveryLocation>();
 
   async function save() {
     if (busy.current || !fields.address.trim()) return;
     busy.current = true;
     try {
-      const customer = await create.mutateAsync(fields);
+      const customer = await create.mutateAsync({ ...fields, deliveryLocation: location });
       onCreated(customer);
     } catch (error) {
       Alert.alert(t('error'), error instanceof Error ? error.message : t('retry'));
@@ -32,6 +34,7 @@ export function AgentCustomerSheet({ onClose, onCreated }: { onClose: () => void
           placeholderTextColor="#64748B" style={styles.input} keyboardType={field === 'phone' ? 'phone-pad' : 'default'}
           editable={!create.isPending} value={fields[field]} onChangeText={(text) => setFields((previous) => ({ ...previous, [field]: text }))} />
       ))}
+      {customerLocationsEnabled && <CustomerLocationField value={location} captured={!!location} disabled={create.isPending} onCapture={setLocation} />}
       <Pressable accessibilityRole="button" disabled={!fields.address.trim() || create.isPending}
         style={[styles.save, !fields.address.trim() && styles.disabled]} onPress={() => void save()}>
         {create.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{t('save')}</Text>}

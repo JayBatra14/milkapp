@@ -4,10 +4,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
+import { customerLocationsEnabled, useCustomer, useUpdateCustomer } from '../../../src/hooks/useCustomers';
 import { useStandingOrdersByCustomer, useCreateStandingOrder, useUpdateStandingOrder, useDeleteStandingOrder } from '../../../src/hooks/useStandingOrders';
 import { DeliverySheet } from '../../../src/components/DeliverySheets';
 import { CustomerDetail } from '../../../src/components/CustomerDetail';
+import { CustomerLocationField } from '../../../src/components/CustomerLocationField';
 import { CustomerRatesSheet } from '../../../src/components/CustomerRatesSheet';
 import { IconButton } from '../../../src/components/ActionIcon';
 import { useProducts } from '../../../src/hooks/useProducts';
@@ -33,7 +34,7 @@ export default function CustomerDetailScreen() {
   const { data: agents = [] } = useAgents();
 
   const updateCustomer = useUpdateCustomer();
-  const [draft, setDraft] = useState<Pick<Customer, 'name' | 'phone' | 'address' | 'landmark' | 'agentId' | 'status'> | null>(null);
+  const [draft, setDraft] = useState<Pick<Customer, 'name' | 'phone' | 'address' | 'landmark' | 'agentId' | 'status' | 'deliveryLocation'> | null>(null);
   const [showRates, setShowRates] = useState(false);
   const editableFields = ['name', 'phone', 'address', 'landmark'] as const;
 
@@ -88,7 +89,7 @@ export default function CustomerDetailScreen() {
     const name = draft.name.trim();
     const phone = draft.phone.trim();
     const address = draft.address.trim();
-    if (!name || !phone || !address) {
+    if (!name || !address || (customer.phone.trim() && !phone)) {
       Alert.alert(t('error'), t('customer_required_details'));
       return;
     }
@@ -201,6 +202,10 @@ export default function CustomerDetailScreen() {
 
       {draft && (
         <DeliverySheet title={t('edit_customer')} onClose={() => { if (!updateCustomer.isPending) setDraft(null); }}>
+          {customerLocationsEnabled && (
+            <CustomerLocationField value={draft.deliveryLocation ?? customer.deliveryLocation} captured={!!draft.deliveryLocation}
+              disabled={updateCustomer.isPending} onCapture={(deliveryLocation) => setDraft((prev) => prev && { ...prev, deliveryLocation })} />
+          )}
           {editableFields.map((field) => (
             <View key={field}>
               <Text style={styles.label}>{t(`customer_${field}`)}</Text>

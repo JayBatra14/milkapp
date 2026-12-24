@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { IconButton } from '../../../src/components/ActionIcon';
 import { SupplierForm, SupplierTransactionForm } from '../../../src/components/SupplierForms';
+import { SupplierBalanceBadge, SupplierIdentity } from '../../../src/components/SupplierCardDetails';
 import { formatDate, formatMonthYear, nextMonthStart, prevMonthStart, startOfMonth, today } from '../../../src/domain/dates';
 import { formatINR } from '../../../src/domain/money';
 import { supplierCycle, type SupplierTransaction } from '../../../src/domain/suppliers';
@@ -100,11 +101,10 @@ export default function OwnerSuppliersScreen() {
           ) : !ledger.data || !catalog.data ? <ActivityIndicator color="#2563EB" /> : supplier ? (
             <>
               <View style={styles.card}>
-                <Text style={styles.muted}>{t('supplier_code')} · {supplier.code}{supplier.archived ? ` · ${t('supplier_archived')}` : ''}</Text>
-                {!!supplier.phone && <Text style={styles.body}>{supplier.phone}</Text>}
+                <View style={styles.row}><SupplierIdentity supplier={supplier} showPhone /></View>
                 {!!supplier.address && <Text style={styles.body}>{supplier.address}</Text>}
                 {!!supplier.note && <Text style={styles.muted}>{supplier.note}</Text>}
-                <Text accessibilityRole="header" style={styles.heading}>{t('supplier_products')}</Text>
+                <Text accessibilityRole="header" style={[styles.heading, styles.divider]}>{t('supplier_products')}</Text>
                 {supplier.rates.map((rate) => (
                   <View key={rate.productId} style={styles.line}>
                     <Text style={[styles.body, styles.grow]}>{productName(rate.productId)}</Text>
@@ -140,8 +140,10 @@ export default function OwnerSuppliersScreen() {
                 <Balance label={t('supplier_purchases')} value={cycle.purchasesPaise} />
                 <Balance label={t('supplier_payments_total')} value={cycle.paidPaise - cycle.advancesPaise} />
                 <Balance label={t('supplier_advances_paid')} value={cycle.advancesPaise} />
-                <Balance label={t('supplier_owed')} value={cycle.owedPaise} color="#B91C1C" />
-                <Balance label={t('supplier_credit')} value={cycle.creditPaise} color="#047857" />
+                <View style={styles.divider}>
+                  <Balance label={t('supplier_owed')} value={cycle.owedPaise} color="#991B1B" />
+                  <Balance label={t('supplier_credit')} value={cycle.creditPaise} color="#065F46" />
+                </View>
               </View>
               <Text accessibilityRole="header" style={styles.heading}>{t('supplier_transactions')}</Text>
               {!monthTransactions.length && <Text style={styles.muted}>{t('supplier_no_transactions')}</Text>}
@@ -181,18 +183,11 @@ export default function OwnerSuppliersScreen() {
               {suppliers.filter((entry) => !!entry.archived === showArchived).sort((a, b) => a.name.localeCompare(b.name)).map((entry) => {
                 const balance = supplierCycle(transactions.filter(({ supplierId }) => supplierId === entry.id), currentMonth);
                 return (
-                  <Pressable key={entry.id} accessibilityRole="button" style={[styles.card, styles.row]}
+                  <Pressable key={entry.id} accessibilityRole="button"
+                    style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}
                     onPress={() => { setSelected(entry.id); setMonth(currentMonth); }}>
-                    <View style={styles.grow}>
-                      <Text style={styles.heading}>{entry.name}</Text>
-                      <Text style={styles.muted}>{entry.code}{entry.phone ? ` · ${entry.phone}` : ''}</Text>
-                    </View>
-                    <View style={styles.numeric}>
-                      <Text style={styles.muted}>{t(balance.creditPaise ? 'supplier_credit' : 'supplier_owed')}</Text>
-                      <Text style={[styles.heading, balance.owedPaise > 0 && styles.owed, balance.creditPaise > 0 && styles.credit]}>
-                        {formatINR(balance.creditPaise || balance.owedPaise)}
-                      </Text>
-                    </View>
+                    <SupplierIdentity supplier={entry} showPhone />
+                    <SupplierBalanceBadge {...balance} />
                     <Text style={styles.arrow}>›</Text>
                   </Pressable>
                 );
@@ -214,7 +209,7 @@ function Balance({ label, value, color }: { label: string; value: number; color?
   return (
     <View style={styles.line}>
       <Text style={[styles.body, styles.grow]}>{label}</Text>
-      <Text style={[styles.heading, color && value > 0 ? { color } : undefined]}>{formatINR(value)}</Text>
+      <Text style={[styles.heading, value > 0 && color ? { color } : undefined]}>{formatINR(value)}</Text>
     </View>
   );
 }
@@ -232,8 +227,8 @@ const styles = StyleSheet.create({
   heading: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
   body: { fontSize: 14, color: '#334155' },
   muted: { fontSize: 13, color: '#475569' },
-  owed: { color: '#B91C1C' },
-  credit: { color: '#047857' },
+  divider: { paddingTop: 10, gap: 8, borderTopWidth: 1, borderColor: '#E2E8F0' },
+  pressed: { backgroundColor: '#EFF6FF' },
   arrowButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   arrow: { color: '#1D4ED8', fontSize: 26 },
   disabled: { color: '#94A3B8' },

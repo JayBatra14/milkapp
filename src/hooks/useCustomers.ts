@@ -4,6 +4,7 @@ import type { AgentCustomerInput } from '../data/repositories';
 import { Customer } from '../domain/types';
 import { useEffect } from 'react';
 
+export { customerLocationsEnabled } from '../data/index';
 export const agentCustomerCreationEnabled = agentCustomerRepo !== null;
 
 export function useCreateAgentCustomer() {

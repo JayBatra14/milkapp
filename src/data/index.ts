@@ -26,6 +26,7 @@ export const agentRepo = IS_MOCK ? mockAgentRepo : hosted.agents;
 export const agentPayoutRepo = IS_MOCK ? mockAgentPayoutRepo : null;
 export const customerRepo = IS_MOCK ? mockCustomerRepo : hosted.customers;
 export const agentCustomerRepo = IS_MOCK ? mockCustomerRepo : null;
+export const customerLocationsEnabled = IS_MOCK;
 export const deliveryPlanningRepo = IS_MOCK ? mockDeliveryPlanningRepo : null;
 export const customerRateRepo = IS_MOCK ? mockCustomerRateRepo : null;
 export const bottleRepo = IS_MOCK ? mockBottleRepo : null;

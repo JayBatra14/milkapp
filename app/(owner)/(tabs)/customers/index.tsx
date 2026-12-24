@@ -9,6 +9,7 @@ import { CustomerSearchInput } from '../../../../src/components/CustomerSearchIn
 import { BottleCounts } from '../../../../src/components/BottleCounts';
 import { EditBottleBalanceSheet } from '../../../../src/components/EditBottleBalanceSheet';
 import { IconButton } from '../../../../src/components/ActionIcon';
+import { CustomerMapButton } from '../../../../src/components/CustomerMapButton';
 import { matchesCustomerSearch } from '../../../../src/domain/deliveries';
 import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../../src/hooks/useCustomers';
 import { useAgents } from '../../../../src/hooks/useAgents';
@@ -245,6 +246,7 @@ export default function OwnerCustomersScreen() {
 
                 <View style={styles.cardFooter}>
                   <Text style={styles.phoneText}>📞 {item.phone}</Text>
+                  <CustomerMapButton customer={item} />
                   <TouchableOpacity
                     style={[styles.stopBtn, isStopped && styles.resumeBtn]}
                     onPress={() => handleToggleStop(item)}
@@ -415,7 +417,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F1F5F9',
   },
-  phoneText: { fontSize: 13, color: '#475569' },
+  phoneText: { flex: 1, fontSize: 13, color: '#475569' },
   stopBtn: { paddingVertical: 4, paddingHorizontal: 8 },
   stopBtnText: { fontSize: 12, color: '#DC2626', fontWeight: '600' },
   resumeBtn: { backgroundColor: '#ECFDF5', borderRadius: 6 },

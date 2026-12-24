@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconButton } from '../../../../src/components/ActionIcon';
+import { CustomerMapButton } from '../../../../src/components/CustomerMapButton';
 import { AgentCustomerSheet } from '../../../../src/components/AgentCustomerSheet';
 import { AddressLine } from '../../../../src/components/AddressLine';
 import { BottleCounts } from '../../../../src/components/BottleCounts';
@@ -12,7 +13,7 @@ import { useAgents } from '../../../../src/hooks/useAgents';
 import { bottleTrackingEnabled, useBottleBalances } from '../../../../src/hooks/useBottles';
 import { agentCustomerCreationEnabled, useCustomers } from '../../../../src/hooks/useCustomers';
 import { useTranslation } from '../../../../src/i18n';
-import { getWhatsAppNumber, openDialer, openMapAddress, openWhatsAppChat } from '../../../../src/utils/whatsapp';
+import { getWhatsAppNumber, openDialer, openWhatsAppChat } from '../../../../src/utils/whatsapp';
 
 export default function AgentCustomersScreen() {
   const { t } = useTranslation();
@@ -77,12 +78,7 @@ export default function AgentCustomersScreen() {
                     disabled={!customer.phone}
                     onPress={() => openDialer(customer.phone)}
                   />
-                  <IconButton
-                    name="pin"
-                    label={`${t('open_maps')} · ${customer.name}`}
-                    disabled={!customer.address}
-                    onPress={() => openMapAddress(customer.address, customer.landmark)}
-                  />
+                  <CustomerMapButton customer={customer} />
                   <IconButton
                     name="whatsapp"
                     tone="whatsapp"

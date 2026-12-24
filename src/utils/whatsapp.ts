@@ -1,4 +1,6 @@
 import * as Linking from 'expo-linking';
+import { customerMapQuery } from '../domain/customerLocation';
+import type { Customer } from '../domain/types';
 
 export function getWhatsAppNumber(phone: string): string | undefined {
   const value = phone.trim();
@@ -27,12 +29,12 @@ export function openDialer(phone: string): void {
   Linking.openURL(`tel:${phone}`);
 }
 
-export function openMapAddress(address: string, landmark?: string): void {
-  const query = landmark ? `${address}, ${landmark}, Agra, India` : `${address}, Agra, India`;
-  openMapSearch(query);
+export function openCustomerMap(customer: Pick<Customer, 'address' | 'landmark' | 'deliveryLocation'>): Promise<void> {
+  const query = customerMapQuery(customer);
+  return query ? openMapSearch(query) : Promise.resolve();
 }
 
-export function openMapSearch(query: string): void {
+export async function openMapSearch(query: string): Promise<void> {
   const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-  Linking.openURL(url);
+  await Linking.openURL(url);
 }

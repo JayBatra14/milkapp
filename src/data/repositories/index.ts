@@ -1,5 +1,5 @@
 import { DateString } from '../../domain/types';
-import type { BottleBalance } from '../../domain/bottles';
+import type { AgentBottleHandoff, BottleBalance } from '../../domain/bottles';
 import type { MonthlyEntryChange } from '../../domain/monthlyEntries';
 import type { Supplier, SupplierDetails, SupplierTransaction, SupplierTransactionInput } from '../../domain/suppliers';
 import {
@@ -38,7 +38,7 @@ export interface CustomerRepo {
   bulkAssignAgent(customerIds: string[], agentId: string): Promise<Customer[]>;
 }
 
-export type AgentCustomerInput = Pick<Customer, 'name' | 'address' | 'phone' | 'landmark'>;
+export type AgentCustomerInput = Pick<Customer, 'name' | 'address' | 'phone' | 'landmark' | 'deliveryLocation'>;
 
 export interface DeliveryPlanningRepo {
   getRoute(agentId: string): Promise<Customer[]>;
@@ -64,6 +64,8 @@ export interface CustomerRateRepo {
 export interface BottleRepo {
   getBalances(): Promise<Record<string, BottleBalance>>;
   setPending(customerId: string, count: number): Promise<void>;
+  getAgentHandoffs(): Promise<AgentBottleHandoff[]>;
+  saveAgentHandoff(entry: AgentBottleHandoff): Promise<void>;
 }
 
 // ─── Product ───────────────────────────────────────────────────────────────
@@ -184,6 +186,7 @@ export type StoreEvent =
   | 'orders:changed'
   | 'customers:changed'
   | 'bottles:changed'
+  | 'agent-bottles:changed'
   | 'agents:changed'
   | 'leaves:changed'
   | 'holidays:changed'
