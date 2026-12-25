@@ -13,7 +13,7 @@ import { useTranslation } from '../../../src/i18n';
 import { openMapSearch } from '../../../src/utils/whatsapp';
 
 export default function OwnerAgentsScreen() {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const agentsQuery = useAgents();
   const { data: customers = [] } = useCustomers();
   const create = useCreateAgent();
@@ -98,17 +98,17 @@ export default function OwnerAgentsScreen() {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${t('agent_profile')} · ${item.name}`}
+                <Pressable accessibilityRole="button" accessibilityLabel={`${t('agent_profile')} · ${text(item.name, item.nameHi)}`}
                   style={styles.cardIdentity} onPress={() => router.push({ pathname: '/(owner)/agents/[agentId]', params: { agentId: item.id } })}>
                   <View style={styles.avatar}><Text style={styles.avatarText}>{item.name[0]}</Text></View>
                   <View style={styles.details}>
                     <View style={styles.nameRow}>
-                      <Text style={[styles.name, styles.agentName]}>{item.name}</Text>
+                      <Text style={[styles.name, styles.agentName]}>{text(item.name, item.nameHi)}</Text>
                       <View style={styles.statusBadge}>
                         <Text style={[styles.statusText, { color: item.isActive ? '#065F46' : '#991B1B' }]}>{t(item.isActive ? 'customer_active' : 'agent_inactive')}</Text>
                       </View>
                     </View>
-                    <AddressLine address={item.area} />
+                    <AddressLine address={text(item.area, item.areaHi)} />
                     <Text style={styles.phone}>{item.phone}</Text>
                   </View>
                   <Text style={styles.profileChevron}>›</Text>
@@ -118,14 +118,14 @@ export default function OwnerAgentsScreen() {
               <View style={styles.cardFooter}>
                 <Text style={[styles.customersCount, styles.footerText]}>{t('assigned_customers', { count: customers.filter((customer) => customer.agentId === item.id).length })}</Text>
                 <View style={styles.actions}>
-                  <IconButton name="edit" label={`${t('edit_agent')} · ${item.name}`} onPress={() => showEditor(item)} />
+                  <IconButton name="edit" label={`${t('edit_agent')} · ${text(item.name, item.nameHi)}`} onPress={() => showEditor(item)} />
                   {item.isActive && (
-                    <IconButton name="deactivate" tone="warning" label={`${t('deactivate_agent')} · ${item.name}`} onPress={() => handleDeactivate(item)} />
+                    <IconButton name="deactivate" tone="warning" label={`${t('deactivate_agent')} · ${text(item.name, item.nameHi)}`} onPress={() => handleDeactivate(item)} />
                   )}
                   <IconButton
                     name="delete"
                     tone="danger"
-                    label={`${t('delete_agent')} · ${item.name}`}
+                    label={`${t('delete_agent')} · ${text(item.name, item.nameHi)}`}
                     onPress={() => {
                       setReplacementId(undefined);
                       setDeleting(item);
@@ -154,7 +154,7 @@ export default function OwnerAgentsScreen() {
 
       {deleting && (
         <DeliverySheet title={t('delete_agent')} onClose={() => { if (!remove.isPending) setDeleting(null); }}>
-          <Text style={styles.name}>{deleting.name}</Text>
+          <Text style={styles.name}>{text(deleting.name, deleting.nameHi)}</Text>
           <Text style={styles.customersCount}>{t('delete_agent_help')}</Text>
           {agents.filter((agent) => agent.isActive && agent.id !== deleting.id).map((agent) => (
             <Pressable
@@ -165,7 +165,7 @@ export default function OwnerAgentsScreen() {
               disabled={remove.isPending}
               onPress={() => setReplacementId(replacementId === agent.id ? undefined : agent.id)}
             >
-              <Text style={styles.actionText}>{agent.name}</Text>
+              <Text style={styles.actionText}>{text(agent.name, agent.nameHi)}</Text>
             </Pressable>
           ))}
           <Pressable accessibilityRole="button" style={[styles.save, styles.delete, remove.isPending && styles.disabled]} disabled={remove.isPending} onPress={() =>

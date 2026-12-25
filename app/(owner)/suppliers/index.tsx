@@ -15,7 +15,7 @@ import { useTranslation } from '../../../src/i18n';
 type Form = { kind: 'supplier' } | { kind: 'purchase' | 'payment'; transaction?: SupplierTransaction };
 
 export default function OwnerSuppliersScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const ledger = useSuppliers();
   const catalog = useProducts();
   const change = useSupplierChange();
@@ -82,7 +82,7 @@ export default function OwnerSuppliersScreen() {
           <Text style={styles.arrow}>‹</Text>
         </Pressable>
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, styles.grow]}>
-          {supplier?.name ?? t('suppliers_title')}
+          {text(supplier?.name) || t('suppliers_title')}
         </Text>
         {supplier && !supplier.archived && <>
           <IconButton name="edit" label={t('edit_supplier')} disabled={busy} onPress={() => setForm({ kind: 'supplier' })} />

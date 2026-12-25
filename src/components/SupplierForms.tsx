@@ -163,7 +163,7 @@ type TransactionFormProps = {
 );
 
 export function SupplierTransactionForm({ supplier: fixedSupplier, supplierOptions, products, purchase, transaction, onClose, onSaved }: TransactionFormProps) {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const save = useSupplierChange();
   const busy = useRef(false);
   const oldPurchase = transaction?.kind === 'purchase' ? transaction : undefined;
@@ -241,7 +241,7 @@ export function SupplierTransactionForm({ supplier: fixedSupplier, supplierOptio
         <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: supplierOpen }}
             style={[styles.input, styles.control]} disabled={save.isPending} onPress={() => setSupplierOpen(!supplierOpen)}>
-            <Text style={styles.link}>{supplier ? `${supplier.name} · ${supplier.code}` : t('purchase_select_supplier')} ▾</Text>
+            <Text style={styles.link}>{supplier ? `${text(supplier.name)} · ${supplier.code}` : t('purchase_select_supplier')} ▾</Text>
           </Pressable>
           {supplierOpen && (
             <View style={styles.panel}>
@@ -258,7 +258,7 @@ export function SupplierTransactionForm({ supplier: fixedSupplier, supplierOptio
                     setSupplierSearch('');
                     setSupplierOpen(false);
                   }}>
-                  <Text style={styles.label}>{option.name}</Text>
+                  <Text style={styles.label}>{text(option.name)}</Text>
                   <Text style={styles.caption}>{option.code}</Text>
                 </Pressable>
               ))}

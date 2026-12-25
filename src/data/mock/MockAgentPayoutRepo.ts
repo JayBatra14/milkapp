@@ -28,6 +28,14 @@ export const mockAgentPayoutRepo: AgentPayoutRepo = {
       isBetween(payment.periodStart, monthStart, endOfMonth(monthStart))).map((payment) => ({ ...payment }));
   },
 
+  async getByPaymentDateRange(start, end) {
+    await delay();
+    const state = await getState();
+    requireOwner(state);
+    return (state.agentPayouts ?? []).filter((payout) =>
+      isBetween(payout.paidOn ?? payout.periodStart, start, end)).map((payout) => ({ ...payout }));
+  },
+
   record(payout) {
     return this.save({ ...payout, id: genId('agent-pay') });
   },

@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { DashboardBottleCard } from '../../../../src/components/DashboardBottleCard';
+import { DashboardCashFlow } from '../../../../src/components/DashboardCashFlow';
 import { ScheduledProductsCalendar } from '../../../../src/components/ScheduledProductsCalendar';
 import { AgentDeliveries } from '../../../../src/components/AgentDeliveries';
 import { ActionIcon } from '../../../../src/components/ActionIcon';
@@ -16,12 +17,12 @@ import { useProducts } from '../../../../src/hooks/useProducts';
 import { useLeaves } from '../../../../src/hooks/useLeaves';
 import { useHolidays } from '../../../../src/hooks/useHolidays';
 import { useNotifications } from '../../../../src/hooks/useNotifications';
-import { today, formatDate } from '../../../../src/domain/dates';
-import { formatINR } from '../../../../src/domain/money';
+import { today } from '../../../../src/domain/dates';
+import { useSettings } from '../../../../src/hooks/useSettings';
 import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerDashboardScreen() {
-  const { t } = useTranslation();
+  const { t, text, dateLabel } = useTranslation();
   const currentDate = today();
 
   const { data: stats, isLoading, refetch, isRefetching } = useDashboard(currentDate);
@@ -30,6 +31,7 @@ export default function OwnerDashboardScreen() {
   const leaves = useLeaves();
   const holidays = useHolidays();
   const { data: notifications = [] } = useNotifications();
+  const { data: settings } = useSettings();
 
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
 
@@ -55,8 +57,8 @@ export default function OwnerDashboardScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Shree Dairy 🥛</Text>
-          <Text style={styles.subtitle}>{formatDate(currentDate)} • Live Dashboard</Text>
+          <Text style={styles.title}>{text(settings?.shopName) || t('dashboard_title')} 🥛</Text>
+          <Text style={styles.subtitle}>{dateLabel(currentDate)} · {t('dashboard_title')}</Text>
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity
@@ -82,15 +84,15 @@ export default function OwnerDashboardScreen() {
         <View style={styles.quickNav}>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/agents' as any)}>
             <Text style={styles.quickBtnIcon}>🛵</Text>
-            <Text style={styles.quickBtnText}>Agents</Text>
+            <Text style={styles.quickBtnText}>{t('agents_title')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/products' as any)}>
             <Text style={styles.quickBtnIcon}>🥛</Text>
-            <Text style={styles.quickBtnText}>Products</Text>
+            <Text style={styles.quickBtnText}>{t('products_title')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/payments' as any)}>
             <Text style={styles.quickBtnIcon}>💵</Text>
-            <Text style={styles.quickBtnText}>Payments</Text>
+            <Text style={styles.quickBtnText}>{t('payments_title')}</Text>
           </TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" style={[styles.quickBtn, styles.supplierQuickBtn]} onPress={() => router.push('/(owner)/suppliers')}>
             <View style={styles.quickActionIcon}><ActionIcon name="supplier" size={22} /></View>
@@ -98,12 +100,12 @@ export default function OwnerDashboardScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/(owner)/calendar' as any)}>
             <Text style={styles.quickBtnIcon}>📅</Text>
-            <Text style={styles.quickBtnText}>Calendar</Text>
+            <Text style={styles.quickBtnText}>{t('tab_calendar')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* 4 Delivery Counts Cards (Tappable) */}
-        <Text style={styles.sectionTitle}>Today's Delivery Status</Text>
+        <Text style={styles.sectionTitle}>{t('dashboard_delivery_status')}</Text>
         <View style={styles.kpiGrid}>
           <TouchableOpacity
             style={[styles.kpiCard, filterStatus === 'total' && styles.kpiCardSelected]}
@@ -138,21 +140,7 @@ export default function OwnerDashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Financial Highlights */}
-        <View style={styles.financeRow}>
-          <View style={[styles.financeCard, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-            <Text style={[styles.financeLabel, { color: '#065F46' }]}>💵 {t('cash_today')}</Text>
-            <Text style={[styles.financeValue, { color: '#047857' }]}>
-              {formatINR(stats.cashCollectedPaise)}
-            </Text>
-          </View>
-          <View style={[styles.financeCard, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-            <Text style={[styles.financeLabel, { color: '#991B1B' }]}>⏳ {t('total_outstanding')}</Text>
-            <Text style={[styles.financeValue, { color: '#B91C1C' }]}>
-              {formatINR(stats.totalOutstandingPaise)}
-            </Text>
-          </View>
-        </View>
+        <DashboardCashFlow date={currentDate} />
 
         {bottleTrackingEnabled && <DashboardBottleCard agents={agentMap} />}
 
@@ -178,7 +166,7 @@ export default function OwnerDashboardScreen() {
         </View>
 
         {/* Progress per Agent */}
-        <Text style={styles.sectionTitle}>Agent Progress Today</Text>
+        <Text style={styles.sectionTitle}>{t('dashboard_agent_progress')}</Text>
         <View style={styles.card}>
           {stats.perAgent.map((ag) => {
             const agent = agentMap.get(ag.agentId);
@@ -186,8 +174,8 @@ export default function OwnerDashboardScreen() {
             return (
               <View key={ag.agentId} style={styles.agentProgressRow}>
                 <View style={styles.agentMeta}>
-                  <Text style={styles.agentName}>{agent?.name ?? ag.agentId}</Text>
-                  <Text style={styles.agentArea}>{agent?.area}</Text>
+                  <Text style={styles.agentName}>{text(agent?.name ?? ag.agentId, agent?.nameHi)}</Text>
+                  <Text style={styles.agentArea}>{text(agent?.area, agent?.areaHi)}</Text>
                 </View>
                 <View style={styles.agentBarBox}>
                   <View style={styles.progressBarTrack}>
@@ -226,28 +214,24 @@ const styles = StyleSheet.create({
   },
   badgeCircleText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   scroll: { padding: 16, gap: 14 },
-  quickNav: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  quickNav: { flexDirection: 'row', gap: 5, marginBottom: 4 },
   quickBtn: {
-    backgroundColor: '#FFFFFF', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12,
-    alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', minWidth: 64,
+    flex: 1, minWidth: 0, backgroundColor: '#FFFFFF', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 3,
+    alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0',
   },
   quickBtnIcon: { fontSize: 20, marginBottom: 2 },
   quickActionIcon: { height: 26, justifyContent: 'center', marginBottom: 2 },
   supplierQuickBtn: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
-  quickBtnText: { fontSize: 11, fontWeight: '600', color: '#334155' },
+  quickBtnText: { fontSize: 11, fontWeight: '600', color: '#334155', textAlign: 'center' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginTop: 4 },
   kpiGrid: { flexDirection: 'row', gap: 10 },
   kpiCard: {
-    flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center',
+    flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, paddingVertical: 11, paddingHorizontal: 5,
+    borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'space-between',
   },
-  kpiCardSelected: { borderColor: '#2563EB', borderWidth: 2 },
-  kpiLabel: { fontSize: 12, fontWeight: '600', color: '#64748B', marginBottom: 4 },
+  kpiCardSelected: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  kpiLabel: { fontSize: 12, fontWeight: '600', color: '#64748B', marginBottom: 4, textAlign: 'center' },
   kpiValue: { fontSize: 22, fontWeight: '800' },
-  financeRow: { flexDirection: 'row', gap: 10 },
-  financeCard: { flex: 1, borderRadius: 12, padding: 14, borderWidth: 1 },
-  financeLabel: { fontSize: 13, fontWeight: '700' },
-  financeValue: { fontSize: 19, fontWeight: '800', marginTop: 4 },
   alertRow: { flexDirection: 'row', gap: 10 },
   alertCard: {
     flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12,

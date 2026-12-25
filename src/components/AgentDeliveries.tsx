@@ -14,7 +14,7 @@ import { AgentBottleHandoffSheet } from './AgentBottleHandoffSheet';
 import { IconButton } from './ActionIcon';
 
 export function AgentDeliveries({ agents, products }: { agents: Agent[]; products: ReadonlyMap<string, Product> }) {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const quantityFormat = new Intl.NumberFormat(language === 'hi' ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 6 });
   const [date, setDate] = useState(today);
   const [monthly, setMonthly] = useState(false);
@@ -69,7 +69,7 @@ export function AgentDeliveries({ agents, products }: { agents: Agent[]; product
           <View key={agent.id} style={styles.agent}>
             <View style={styles.row}>
               <View style={styles.grow}>
-                <Text style={styles.name}>{agent.name}</Text>
+                <Text style={styles.name}>{text(agent.name, agent.nameHi)}</Text>
                 <Text style={styles.secondary}>{t('agent_delivered_count', { count: summary?.completed ?? 0 })}</Text>
               </View>
               <View style={styles.value}>

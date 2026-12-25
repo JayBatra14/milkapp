@@ -21,7 +21,7 @@ const modes: PaymentMode[] = ['cash', 'upi', 'bank', 'cheque'];
 
 export default function OwnerAgentProfile() {
   const { agentId = '' } = useLocalSearchParams<{ agentId: string }>();
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const agentQuery = useAgent(agentId);
   const payouts = useAgentPayouts(agentId);
   const [editor, setEditor] = useState<{ payout?: AgentPayout }>();
@@ -60,8 +60,8 @@ export default function OwnerAgentProfile() {
             ListHeaderComponent={(
               <View style={styles.group}>
                 <View style={styles.card}>
-                  <Text style={styles.title}>{agent.name}</Text>
-                  {!!agent.area && <AddressLine address={agent.area} />}
+                  <Text style={styles.title}>{text(agent.name, agent.nameHi)}</Text>
+                  {!!agent.area && <AddressLine address={text(agent.area, agent.areaHi)} />}
                   {!!agent.phone && <Text style={styles.meta}>{agent.phone}</Text>}
                   {deliveryPlanningEnabled && (
                     <Pressable accessibilityRole="button" style={styles.routeButton} onPress={() => setRouteOpen(true)}>
@@ -117,7 +117,7 @@ function formatPeriod(payout: Pick<AgentPayout, 'period' | 'periodStart'>) {
 }
 
 function AgentPaymentSheet({ agent, payout, onClose }: { agent: Agent; payout?: AgentPayout; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const save = useSaveAgentPayout();
   const saving = useRef(false);
   const [period, setPeriod] = useState<AgentPayoutPeriod>(payout?.period ?? 'daily');
@@ -155,7 +155,7 @@ function AgentPaymentSheet({ agent, payout, onClose }: { agent: Agent; payout?: 
   return (
     <DeliverySheet title={t(payout ? 'edit_agent_payout' : 'record_agent_payment')}
       onClose={() => { if (!saving.current) { if (picker) setPicker(undefined); else onClose(); } }}>
-      <Text style={styles.name}>{agent.name}</Text>
+      <Text style={styles.name}>{text(agent.name, agent.nameHi)}</Text>
       {picker ? (
         <Calendar current={selecting} maxDate={today()} markedDates={{ [selecting]: { selected: true, selectedColor: '#2563EB' } }}
           onDayPress={({ dateString }) => {

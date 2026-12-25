@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { orderRepo, customerRepo, paymentRepo, billRepo, subscribeToChanges } from '../data/index';
-import { customerBalance } from '../domain/billing';
+import { orderRepo, subscribeToChanges } from '../data/index';
 import { DateString, DashboardStats } from '../domain/types';
 import { useEffect } from 'react';
 
@@ -9,26 +8,18 @@ export function useDashboard(date: DateString) {
 
   useEffect(() => {
     const handler = () => qc.invalidateQueries({ queryKey: ['dashboard', date] });
-    return subscribeToChanges(['orders:changed', 'leaves:changed', 'holidays:changed', 'payments:changed', 'customers:changed', 'bills:changed'], handler);
+    return subscribeToChanges(['orders:changed', 'leaves:changed', 'holidays:changed'], handler);
   }, [date, qc]);
 
   return useQuery<DashboardStats>({
     queryKey: ['dashboard', date],
     queryFn: async () => {
-      const [orders, customers, allBills, allPayments] = await Promise.all([
-        orderRepo.getByDate(date),
-        customerRepo.getAll(),
-        billRepo.getAll(),
-        paymentRepo.getAll(),
-      ]);
+      const orders = await orderRepo.getByDate(date);
 
       const totalOrders = orders.length;
       const deliveredOrders = orders.filter((o) => o.status === 'delivered').length;
       const pendingOrders = orders.filter((o) => o.status === 'pending').length;
       const notDeliveredOrders = orders.filter((o) => o.status === 'not_delivered').length;
-      const cashCollectedPaise = allPayments
-        .filter((payment) => payment.date === date && payment.mode === 'cash' && payment.kind !== 'previous_due')
-        .reduce((sum, payment) => sum + payment.amountPaise, 0);
 
       // Quantities per product for non-refused orders
       const productTotals: Record<string, number> = {};
@@ -51,24 +42,12 @@ export function useDashboard(date: DateString) {
         };
       });
 
-      // Total outstanding balance across active customers
-      const activeCustomers = customers.filter((c) => c.status === 'active');
-      let totalOutstandingPaise = 0;
-      for (const c of activeCustomers) {
-        const bills = allBills.filter((b) => b.customerId === c.id);
-        const payments = allPayments.filter((p) => p.customerId === c.id);
-        const bal = customerBalance({ openingBalancePaise: c.openingBalancePaise, bills, payments });
-        if (bal > 0) totalOutstandingPaise += bal;
-      }
-
       return {
         date,
         totalOrders,
         deliveredOrders,
         pendingOrders,
         notDeliveredOrders,
-        cashCollectedPaise,
-        totalOutstandingPaise,
         productTotals,
         perAgent,
       };

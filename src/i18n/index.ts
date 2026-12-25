@@ -1,12 +1,13 @@
 import { en, TranslationKeys } from './en';
 import { hi } from './hi';
 import { localizeDemoText } from './demoText';
-import { formatDate, fromDateString } from '../domain/dates';
+import { formatDate, formatMonthYear, fromDateString } from '../domain/dates';
 import { useAuthStore } from '../store/authStore';
 import { useAgentLanguageStore, useUIStore } from '../store/uiStore';
 
 type InterpolationValues = Record<string, string | number>;
 const hindiDate = new Intl.DateTimeFormat('hi-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const hindiMonth = new Intl.DateTimeFormat('hi-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 function interpolate(str: string, values?: InterpolationValues): string {
   if (!values) return str;
@@ -29,6 +30,7 @@ export function useTranslation() {
     t, language,
     text: (value?: string, hindiValue?: string) => localizeDemoText(language, value, hindiValue),
     dateLabel: (date: string) => language === 'hi' ? hindiDate.format(fromDateString(date)) : formatDate(date),
+    monthLabel: (date: string) => language === 'hi' ? hindiMonth.format(fromDateString(date)) : formatMonthYear(date),
   };
 }
 

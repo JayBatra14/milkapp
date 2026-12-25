@@ -5,12 +5,12 @@ import { useTranslation } from '../i18n';
 import { ActionIcon } from './ActionIcon';
 
 export function SupplierIdentity({ supplier, showPhone = false }: { supplier: Supplier; showPhone?: boolean }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   return (
     <View style={styles.identity}>
       <View style={styles.icon}><ActionIcon name="supplier" size={21} /></View>
       <View style={styles.nameBlock}>
-        <Text style={styles.name}>{supplier.name}</Text>
+        <Text style={styles.name}>{text(supplier.name)}</Text>
         <Text style={styles.detail}>{supplier.code}{showPhone && supplier.phone ? ` · ${supplier.phone}` : ''}</Text>
         {!!supplier.archived && <Text style={styles.detail}>{t('supplier_archived')}</Text>}
       </View>

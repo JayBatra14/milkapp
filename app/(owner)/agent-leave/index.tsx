@@ -14,7 +14,7 @@ import { IconButton } from '../../../src/components/ActionIcon';
 import { OwnerAbsenceSheet } from '../../../src/components/OwnerAbsenceSheet';
 
 export default function OwnerLeavesScreen() {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const { data: leaves = [], isLoading, isError, refetch } = useLeaves();
   const { data: agents = [] } = useAgents();
   const { mutate: approveLeave, isPending: approving } = useApproveLeave();
@@ -104,7 +104,7 @@ export default function OwnerLeavesScreen() {
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.agentName}>{agent?.name ?? item.agentId}</Text>
+                    <Text style={styles.agentName}>{text(agent?.name ?? item.agentId, agent?.nameHi)}</Text>
                     <Text style={styles.dates}>
                       📅 {formatDate(item.startDate)} - {formatDate(item.endDate)}
                     </Text>
@@ -131,11 +131,11 @@ export default function OwnerLeavesScreen() {
                 </View>
 
                 {item.status === 'approved' && <Text style={styles.substituteText}>{t(item.endDate < date ? 'absence_past' : item.startDate > date ? 'absence_upcoming' : 'absence_current')}</Text>}
-                {!!item.reason && <Text style={styles.reason}>{item.reason}</Text>}
+                {!!item.reason && <Text style={styles.reason}>{text(item.reason)}</Text>}
 
                 {substitute ? (
                   <Text style={styles.substituteText}>
-                    {t('substitute_agent')} · <Text style={{ fontWeight: '700' }}>{substitute.name}</Text>
+                    {t('substitute_agent')} · <Text style={{ fontWeight: '700' }}>{text(substitute.name, substitute.nameHi)}</Text>
                   </Text>
                 ) : null}
 
@@ -183,7 +183,7 @@ export default function OwnerLeavesScreen() {
                   onPress={() => setSelectedSubstituteId(ag.id)}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.substituteName}>{ag.name}</Text>
+                    <Text style={styles.substituteName}>{text(ag.name, ag.nameHi)}</Text>
                     <Text style={styles.substituteArea}>📍 {ag.area}</Text>
                   </View>
                   <Text style={{ fontSize: 18 }}>{selectedSubstituteId === ag.id ? '🔘' : '⚪'}</Text>

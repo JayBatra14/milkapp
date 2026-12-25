@@ -37,7 +37,7 @@ export default function OwnerSettingsScreen() {
         agentsCanChangeQty,
       },
       {
-        onSuccess: () => Alert.alert('Saved', 'Shop settings updated successfully!'),
+        onSuccess: () => Alert.alert(t('settings_saved')),
       },
     );
   }
@@ -112,10 +112,10 @@ export default function OwnerSettingsScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>🏪 {t('shop_settings')}</Text>
 
-          <Text style={styles.label}>Shop Name:</Text>
+          <Text style={styles.label}>{t('settings_shop_name')}</Text>
           <TextInput style={styles.input} value={shopName} onChangeText={setShopName} />
 
-          <Text style={styles.label}>UPI ID (for Bill QR Code & Payments):</Text>
+          <Text style={styles.label}>{t('settings_upi_label')}</Text>
           <TextInput style={styles.input} value={upiId} onChangeText={setUpiId} />
 
           <Text style={styles.label}>{t('cutoff_time')}:</Text>
@@ -125,7 +125,7 @@ export default function OwnerSettingsScreen() {
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.switchLabel}>{t('agents_can_change_qty')}</Text>
-              <Text style={styles.switchSub}>Allow agents to adjust item quantity during delivery</Text>
+              <Text style={styles.switchSub}>{t('settings_agent_qty_hint')}</Text>
             </View>
             <Switch
               value={agentsCanChangeQty}

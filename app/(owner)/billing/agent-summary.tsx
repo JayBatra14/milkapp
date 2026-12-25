@@ -16,7 +16,7 @@ import { agentBillStatusKeys, renderAgentBillSummaryHtml } from '../../../src/ut
 import { sharePdfDocument } from '../../../src/utils/pdf';
 
 export default function AgentBillSummaryScreen() {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const params = useLocalSearchParams<{ month?: string }>();
   const currentDate = today();
   const currentMonth = startOfMonth(currentDate);
@@ -103,7 +103,7 @@ export default function AgentBillSummaryScreen() {
                   {choices.map((choice) => (
                     <Pressable key={choice.id} accessibilityRole="button" accessibilityState={{ selected: agent?.id === choice.id }}
                       disabled={generate.isPending} style={[styles.chip, agent?.id === choice.id && styles.chipSelected]}
-                      onPress={() => setAgentId(choice.id)}><Text style={styles.link}>{choice.name}</Text></Pressable>
+                      onPress={() => setAgentId(choice.id)}><Text style={styles.link}>{text(choice.name, choice.nameHi)}</Text></Pressable>
                   ))}
                 </ScrollView>
                 <Text style={styles.meta}>{t('summary_as_of')} {formatDate(cutoff)}</Text>
@@ -124,7 +124,7 @@ export default function AgentBillSummaryScreen() {
             renderItem={({ item }) => (
               <View style={styles.card}>
                 <View style={styles.row}>
-                  <Text style={[styles.name, styles.grow]}>{item.customer.name}</Text>
+                  <Text style={[styles.name, styles.grow]}>{text(item.customer.name)}</Text>
                   <Text style={styles.name}>{item.bill ? formatINR(item.pendingPaise) : '-'}</Text>
                 </View>
                 <Text style={styles.meta}>{t(agentBillStatusKeys[item.status])}</Text>

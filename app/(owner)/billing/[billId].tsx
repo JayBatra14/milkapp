@@ -13,13 +13,14 @@ import { useTranslation } from '../../../src/i18n';
 import { buildInvoice, type Invoice } from '../../../src/utils/invoice';
 
 export default function BillDetailScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const { billId = '' } = useLocalSearchParams<{ billId: string }>();
   const bill = useBill(billId);
   const customer = useCustomer(bill.data?.customerId ?? '');
   const settings = useSettings();
   const products = useProducts();
   const agents = useAgents();
+  const agent = agents.data?.find((entry) => entry.id === customer.data?.agentId);
   const { share, sharingBillId } = useShareInvoice();
   const queries = [bill, customer, settings, products];
   const invoice = bill.data && customer.data && settings.data && products.data ? buildInvoice({
@@ -28,7 +29,7 @@ export default function BillDetailScreen() {
     settings: settings.data,
     products: products.data,
     language,
-    agentName: agents.data?.find((agent) => agent.id === customer.data?.agentId)?.name,
+    agentName: text(agent?.name, agent?.nameHi) || undefined,
   }) : undefined;
 
   return (

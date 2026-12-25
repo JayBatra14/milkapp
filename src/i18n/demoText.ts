@@ -1,5 +1,10 @@
 const hindi: ReadonlyMap<string, string> = new Map([
   ['Shree Dairy', 'श्री डेयरी'],
+  ['Gokul Dairy', 'गोकुल डेयरी'],
+  ['Yamuna Dairy', 'यमुना डेयरी'],
+  ['Braj Milk Farm', 'ब्रज मिल्क फ़ार्म'],
+  ['Agent', 'एजेंट'],
+  ['Customer', 'ग्राहक'],
   ['Ramesh Kumar', 'रमेश कुमार'],
   ['Suresh Singh', 'सुरेश सिंह'],
   ['Mahesh Yadav', 'महेश यादव'],

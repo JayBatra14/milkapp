@@ -12,13 +12,13 @@ import { useCustomers } from '../../../../src/hooks/useCustomers';
 import { useProducts } from '../../../../src/hooks/useProducts';
 import { useSettings } from '../../../../src/hooks/useSettings';
 import { useShareInvoice } from '../../../../src/hooks/useShareInvoice';
-import { today, prevMonthStart, nextMonthStart, formatMonthYear } from '../../../../src/domain/dates';
+import { today, prevMonthStart, nextMonthStart } from '../../../../src/domain/dates';
 import { formatINR } from '../../../../src/domain/money';
 import { useTranslation } from '../../../../src/i18n';
 import { buildInvoice } from '../../../../src/utils/invoice';
 
 export default function OwnerBillingScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, text, monthLabel } = useTranslation();
   const [selectedMonth, setSelectedMonth] = useState(today());
 
   const { data: bills = [], isLoading: billsLoading } = useBills();
@@ -40,10 +40,10 @@ export default function OwnerBillingScreen() {
     generateBill(
       { customerId, monthDate: selectedMonth },
       {
-        onError: (error) => Alert.alert('Unable to generate bill', error.message),
+        onError: (error) => Alert.alert(t('billing_generation_error'), error.message),
         onSuccess: (savedBill) => {
-          Alert.alert('Bill Generated', `Bill for ${formatMonthYear(selectedMonth)} generated successfully!`, [
-            { text: 'View Bill', onPress: () => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: savedBill.id } }) },
+          Alert.alert(t('billing_generated'), monthLabel(selectedMonth), [
+            { text: t('view_bill'), onPress: () => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: savedBill.id } }) },
             { text: 'OK' },
           ]);
         },
@@ -54,18 +54,18 @@ export default function OwnerBillingScreen() {
   function handleGenerateAll() {
     Alert.alert(
       t('generate_all_bills'),
-      `Generate bills for all ${activeCustomers.length} active customers for ${formatMonthYear(selectedMonth)}?`,
+      t('billing_generation_confirm', { count: activeCustomers.length, month: monthLabel(selectedMonth) }),
       [
         { text: t('cancel'), style: 'cancel' },
         {
-          text: 'Generate All',
+          text: t('generate_all_bills'),
           onPress: () => {
             generateAll(
               { monthDate: selectedMonth },
               {
-                onError: (error) => Alert.alert('Unable to finish generating bills', error.message),
+                onError: (error) => Alert.alert(t('billing_generation_error'), error.message),
                 onSuccess: (res) => {
-                  Alert.alert('Completed', `Generated ${res.length} bills for ${formatMonthYear(selectedMonth)}.`);
+                  Alert.alert(t('billing_generated'), t('billing_generation_result', { count: res.length, month: monthLabel(selectedMonth) }));
                 },
               },
             );
@@ -81,7 +81,7 @@ export default function OwnerBillingScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>{t('billing_title')}</Text>
-          <Text style={styles.subtitle}>Monthly bills & PDF invoices</Text>
+          <Text style={styles.subtitle}>{t('billing_subtitle')}</Text>
         </View>
         <TouchableOpacity
           style={styles.genAllBtn}
@@ -102,14 +102,14 @@ export default function OwnerBillingScreen() {
           style={styles.monthNavBtn}
           onPress={() => setSelectedMonth(prevMonthStart(selectedMonth))}
         >
-          <Text style={styles.monthNavText}>◀ Prev</Text>
+          <Text style={styles.monthNavText}>‹ {t('previous_month')}</Text>
         </TouchableOpacity>
-        <Text style={styles.monthDisplay}>{formatMonthYear(selectedMonth)}</Text>
+        <Text style={styles.monthDisplay}>{monthLabel(selectedMonth)}</Text>
         <TouchableOpacity
           style={styles.monthNavBtn}
           onPress={() => setSelectedMonth(nextMonthStart(selectedMonth))}
         >
-          <Text style={styles.monthNavText}>Next ▶</Text>
+          <Text style={styles.monthNavText}>{t('next_month')} ›</Text>
         </TouchableOpacity>
       </View>
 
@@ -121,19 +121,19 @@ export default function OwnerBillingScreen() {
       {/* Summary KPI Row */}
       <View style={styles.kpiRow}>
         <View style={styles.kpiBox}>
-          <Text style={styles.kpiLabel}>Bills Generated</Text>
+          <Text style={styles.kpiLabel}>{t('billing_generated_count')}</Text>
           <Text style={styles.kpiValue}>
             {monthBills.length} / {activeCustomers.length}
           </Text>
         </View>
         <View style={styles.kpiBox}>
-          <Text style={styles.kpiLabel}>Total Billed</Text>
+          <Text style={styles.kpiLabel}>{t('billing_total_billed')}</Text>
           <Text style={[styles.kpiValue, { color: '#2563EB' }]}>
             {formatINR(monthBills.reduce((s, b) => s + b.subtotalPaise, 0))}
           </Text>
         </View>
         <View style={styles.kpiBox}>
-          <Text style={styles.kpiLabel}>Total Due</Text>
+          <Text style={styles.kpiLabel}>{t('bill_total')}</Text>
           <Text style={[styles.kpiValue, { color: '#DC2626' }]}>
             {formatINR(monthBills.reduce((s, b) => s + b.totalDuePaise, 0))}
           </Text>
@@ -157,7 +157,7 @@ export default function OwnerBillingScreen() {
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.custName}>{item.name}</Text>
+                    <Text style={styles.custName}>{text(item.name)}</Text>
                     <Text style={styles.custPhone}>📞 {item.phone}</Text>
                   </View>
                   {bill ? (
@@ -177,12 +177,12 @@ export default function OwnerBillingScreen() {
                           bill.status === 'issued' && { color: '#1E40AF' },
                         ]}
                       >
-                        {bill.status.toUpperCase()}
+                        {t(`bill_status_${bill.status}`)}
                       </Text>
                     </View>
                   ) : (
                     <View style={styles.generateGroup}>
-                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${t('generate_bill')} · ${item.name}`}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${t('generate_bill')} · ${text(item.name)}`}
                         style={styles.generateSmall} onPress={() => handleGenerateSingle(item.id)} disabled={generatingSingle}>
                         <Text style={styles.generateBtnText}>{t('bill_generate_short')}</Text>
                       </TouchableOpacity>
@@ -196,21 +196,21 @@ export default function OwnerBillingScreen() {
                 {bill ? (
                   <View style={styles.billDetails}>
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Subtotal</Text>
+                      <Text style={styles.detailLabel}>{t('bill_subtotal')}</Text>
                       <Text style={styles.detailValue}>{formatINR(bill.subtotalPaise)}</Text>
                     </View>
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Prev Balance</Text>
+                      <Text style={styles.detailLabel}>{t('bill_opening')}</Text>
                       <Text style={styles.detailValue}>{formatINR(bill.openingBalancePaise)}</Text>
                     </View>
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Paid</Text>
+                      <Text style={styles.detailLabel}>{t('bill_status_paid')}</Text>
                       <Text style={[styles.detailValue, { color: '#059669' }]}>
                         {formatINR(bill.paymentsDuringPeriodPaise)}
                       </Text>
                     </View>
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Total Due</Text>
+                      <Text style={styles.detailLabel}>{t('bill_total')}</Text>
                       <Text style={[styles.detailValue, { color: '#DC2626', fontWeight: '800' }]}>
                         {formatINR(bill.totalDuePaise)}
                       </Text>
@@ -222,18 +222,19 @@ export default function OwnerBillingScreen() {
                   <View style={styles.cardActions}>
                       <IconButton
                         name="view"
-                        label={`${t('view_bill')} · ${item.name}`}
+                        label={`${t('view_bill')} · ${text(item.name)}`}
                         onPress={() => router.push({ pathname: '/(owner)/billing/[billId]', params: { billId: bill.id } })}
                       />
                       <IconButton
                         name="whatsapp"
                         tone="whatsapp"
-                        label={`${t('invoice_share_whatsapp')} · ${item.name}`}
+                        label={`${t('invoice_share_whatsapp')} · ${text(item.name)}`}
                         disabled={!settings || !products || !!sharingBillId}
                         onPress={() => {
                           if (!settings || !products) return;
+                          const agent = agents.find((entry) => entry.id === item.agentId);
                           void share(buildInvoice({ bill, customer: item, settings, products, language,
-                            agentName: agents.find((agent) => agent.id === item.agentId)?.name }));
+                            agentName: text(agent?.name, agent?.nameHi) }));
                         }}
                       />
                       {sharingBillId === bill.id && <ActivityIndicator color="#145C62" />}
@@ -242,7 +243,7 @@ export default function OwnerBillingScreen() {
                         onPress={() => handleGenerateSingle(item.id)}
                         disabled={generatingSingle}
                       >
-                        <Text style={styles.regenBtnText}>🔄 Update</Text>
+                        <Text style={styles.regenBtnText}>{t('billing_update')}</Text>
                       </TouchableOpacity>
                   </View>
                 )}

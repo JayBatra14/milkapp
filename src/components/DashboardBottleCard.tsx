@@ -9,13 +9,13 @@ import { BottleCounts } from './BottleCounts';
 import { DeliverySheet } from './DeliverySheets';
 
 export function DashboardBottleCard({ agents }: { agents: ReadonlyMap<string, Agent> }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const balances = useBottleBalances();
   const handoffs = useAgentBottleHandoffs();
   const customers = useCustomers();
   const [openBreakdown, setOpenBreakdown] = useState<'customers' | 'agents'>();
   const agentBreakdown = [...summarizeAgentBottles(handoffs.data ?? [])].map(([agentId, counts]) => ({
-    agentId, name: agents.get(agentId)?.name ?? agentId, counts,
+    agentId, name: text(agents.get(agentId)?.name ?? agentId, agents.get(agentId)?.nameHi), counts,
   })).sort((a, b) => a.name.localeCompare(b.name));
   const agentCounts = agentBreakdown.reduce((total, { counts }) => ({
     given: total.given + counts.given,
@@ -65,7 +65,7 @@ export function DashboardBottleCard({ agents }: { agents: ReadonlyMap<string, Ag
             <Text accessibilityRole="button" style={styles.link} onPress={() => void customers.refetch()}>{t('retry')}</Text>
           ) : breakdown.length ? breakdown.map(({ customer, balance }) => (
             <View key={customer.id} style={styles.customer}>
-              <Text style={styles.name}>{customer.name}</Text>
+              <Text style={styles.name}>{text(customer.name)}</Text>
               <BottleCounts balance={balance} />
             </View>
           )) : <Text style={styles.empty}>{t('no_tracked_bottles')}</Text>}

@@ -133,6 +133,7 @@ export interface MonthlyEntryRepo {
 
 export interface AgentPayoutRepo {
   getByMonth(monthStart: DateString): Promise<AgentPayout[]>;
+  getByPaymentDateRange(start: DateString, end: DateString): Promise<AgentPayout[]>;
   getByAgent(agentId: string): Promise<AgentPayout[]>;
   record(payout: Omit<AgentPayout, 'id'>): Promise<void>;
   save(payout: AgentPayout): Promise<void>;

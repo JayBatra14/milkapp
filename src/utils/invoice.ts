@@ -2,6 +2,7 @@ import { eachDayOfPeriod, formatDate, formatMonthYear, toISTDateString } from '.
 import type { Bill, Customer, Product, Shift, ShopSettings } from '../domain/types';
 import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
+import { localizeDemoText } from '../i18n/demoText';
 
 export interface InvoiceInput {
   bill: Bill;
@@ -91,14 +92,14 @@ export function buildInvoice({ bill, customer, settings, products, language, age
   return {
     copy,
     billId: bill.id,
-    shop: settings.shopName,
+    shop: localizeDemoText(language, settings.shopName),
     shopContact: [settings.address, settings.phone].filter(Boolean).join(' · '),
-    customer: customer.name,
-    customerContact: [customer.address, customer.landmark, customer.phone].filter(Boolean).join(' · '),
+    customer: localizeDemoText(language, customer.name),
+    customerContact: [localizeDemoText(language, customer.address), localizeDemoText(language, customer.landmark), customer.phone].filter(Boolean).join(' · '),
     period: formatMonthYear(bill.periodStart),
     periodDates: `${formatDate(bill.periodStart)} – ${formatDate(bill.periodEnd)}`,
     issuedDate,
-    agentName,
+    agentName: agentName ? localizeDemoText(language, agentName) : undefined,
     upiId: upiUri ? upiId : '',
     upiUri,
     qrUrl: upiUri ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUri)}` : '',

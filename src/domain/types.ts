@@ -251,8 +251,6 @@ export interface DashboardStats {
   deliveredOrders: number;
   pendingOrders: number;
   notDeliveredOrders: number;
-  cashCollectedPaise: Paise;
-  totalOutstandingPaise: Paise;
   productTotals: Record<string, number>; // productId -> quantity
   perAgent: AgentStats[];
 }

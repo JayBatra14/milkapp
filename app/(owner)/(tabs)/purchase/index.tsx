@@ -5,9 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ActionIcon, IconButton } from '../../../../src/components/ActionIcon';
 import { DeliverySheet } from '../../../../src/components/DeliverySheets';
+import { MonthNavigator } from '../../../../src/components/MonthNavigator';
 import { SupplierBalanceBadge, SupplierIdentity } from '../../../../src/components/SupplierCardDetails';
 import { SupplierTransactionForm } from '../../../../src/components/SupplierForms';
-import { endOfMonth, formatDate, formatMonthYear, startOfMonth, today } from '../../../../src/domain/dates';
+import { endOfMonth, startOfMonth, today } from '../../../../src/domain/dates';
 import { formatINR } from '../../../../src/domain/money';
 import { supplierCycle, type SupplierPurchase, type SupplierTransaction } from '../../../../src/domain/suppliers';
 import { useProducts } from '../../../../src/hooks/useProducts';
@@ -17,20 +18,22 @@ import { useTranslation } from '../../../../src/i18n';
 const quantityFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 });
 
 export default function OwnerPurchaseScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, dateLabel } = useTranslation();
   const ledger = useSuppliers();
   const catalog = useProducts();
   const change = useSupplierChange();
   const [view, setView] = useState<'history' | 'dues'>('history');
   const [period, setPeriod] = useState<'daily' | 'monthly'>('daily');
   const [selectedDate, setSelectedDate] = useState<string>();
+  const [selectedMonth, setMonth] = useState<string>();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [form, setForm] = useState<{ purchase?: SupplierPurchase }>();
 
   const currentDate = today();
   const date = selectedDate ?? currentDate;
-  const start = period === 'daily' ? date : startOfMonth(date);
-  const end = period === 'daily' ? date : endOfMonth(date);
+  const month = selectedMonth ?? startOfMonth(currentDate);
+  const start = period === 'daily' ? date : month;
+  const end = period === 'daily' ? date : endOfMonth(month);
   const suppliers = [...(ledger.data?.suppliers ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const active = suppliers.filter(({ archived, rates }) => !archived && rates.length > 0);
   const products = catalog.data ?? [];
@@ -123,16 +126,16 @@ export default function OwnerPurchaseScreen() {
                         </Pressable>
                       ))}
                     </View>
-                    <View style={styles.row}>
-                      <Pressable accessibilityRole="button" style={[styles.control, styles.grow]} onPress={() => setCalendarOpen(true)}>
-                        <ActionIcon name="calendar" size={16} />
-                        <Text style={styles.link}>{period === 'daily' ? formatDate(date) : formatMonthYear(date)} ▾</Text>
-                      </Pressable>
-                      {selectedDate && <Pressable accessibilityRole="button" style={styles.control}
-                        onPress={() => setSelectedDate(undefined)}>
-                        <Text style={styles.link}>{t(period === 'daily' ? 'tab_today' : 'purchase_this_month')}</Text>
-                      </Pressable>}
-                    </View>
+                    {period === 'monthly' ? <MonthNavigator month={month} onChange={setMonth} /> : (
+                      <View style={styles.row}>
+                        <Pressable accessibilityRole="button" style={[styles.control, styles.grow]} onPress={() => setCalendarOpen(true)}>
+                          <ActionIcon name="calendar" size={16} />
+                          <Text style={styles.link}>{dateLabel(date)} ▾</Text>
+                        </Pressable>
+                        {selectedDate && <Pressable accessibilityRole="button" style={styles.control}
+                          onPress={() => setSelectedDate(undefined)}><Text style={styles.link}>{t('tab_today')}</Text></Pressable>}
+                      </View>
+                    )}
                     <View style={[styles.row, styles.periodTotal]}>
                       <Text style={[styles.totalLabel, styles.grow]}>{t('supplier_purchase_total')}</Text>
                       <Text style={styles.totalValue}>{formatINR(sections.reduce((sum, section) => sum + section.totalPaise, 0))}</Text>
@@ -162,7 +165,7 @@ export default function OwnerPurchaseScreen() {
                       <View style={styles.row}>
                         <View style={styles.grow}>
                           <Text style={styles.muted}>{quantityFormat.format(item.quantity)}{unit} × {formatINR(item.unitPaise)}</Text>
-                          {period === 'monthly' && <Text style={styles.muted}>{formatDate(item.date)}</Text>}
+                          {period === 'monthly' && <Text style={styles.muted}>{dateLabel(item.date)}</Text>}
                           {item.rate.kind === 'fat_snf' && (
                             <Text style={styles.muted}>FAT {item.fat}%{item.snf === undefined ? '' : ` · SNF ${item.snf}%`}</Text>
                           )}
@@ -181,7 +184,7 @@ export default function OwnerPurchaseScreen() {
               />
             ) : (
               <ScrollView contentContainerStyle={styles.content}>
-                <Text style={styles.muted}>{t('purchase_dues_as_of', { date: formatDate(currentDate) })}</Text>
+                <Text style={styles.muted}>{t('purchase_dues_as_of', { date: dateLabel(currentDate) })}</Text>
                 {!suppliers.length && <Text style={styles.message}>{t('supplier_empty')}</Text>}
                 {suppliers.map((supplier) => {
                   const balance = supplierCycle(transactionsBySupplier.get(supplier.id) ?? [], currentDate);
@@ -196,8 +199,8 @@ export default function OwnerPurchaseScreen() {
             )}
           </>
         )}
-      {calendarOpen && (
-        <DeliverySheet title={t(period === 'daily' ? 'choose_date' : 'purchase_choose_month')} onClose={() => setCalendarOpen(false)}>
+      {period === 'daily' && calendarOpen && (
+        <DeliverySheet title={t('choose_date')} onClose={() => setCalendarOpen(false)}>
           <Calendar initialDate={date} maxDate={currentDate} markedDates={markedDates} hideExtraDays
             onDayPress={({ dateString }) => { setSelectedDate(dateString === today() ? undefined : dateString); setCalendarOpen(false); }} />
         </DeliverySheet>
@@ -205,7 +208,12 @@ export default function OwnerPurchaseScreen() {
       {form && (
         <SupplierTransactionForm supplierOptions={active} products={products} transaction={form.purchase} purchase
           onClose={() => setForm(undefined)}
-          onSaved={(savedDate) => { setView('history'); setSelectedDate(savedDate === today() ? undefined : savedDate); setForm(undefined); }} />
+          onSaved={(savedDate) => {
+            setView('history');
+            setSelectedDate(savedDate === today() ? undefined : savedDate);
+            setMonth(startOfMonth(savedDate));
+            setForm(undefined);
+          }} />
       )}
     </SafeAreaView>
   );

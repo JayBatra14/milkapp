@@ -12,7 +12,7 @@ export function AgentBottleHandoffSheet({ agent, initialDate, handoffs, onClose,
   agent: Agent; initialDate: DateString; handoffs: AgentBottleHandoff[];
   onClose: () => void; onSaved: (date: DateString) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const save = useSaveAgentBottleHandoff();
   const busy = useRef(false);
   const [date, setDate] = useState(initialDate);
@@ -50,7 +50,7 @@ export function AgentBottleHandoffSheet({ agent, initialDate, handoffs, onClose,
 
   return (
     <DeliverySheet title={t('agent_bottles_record')} onClose={() => { if (!busy.current) onClose(); }}>
-      <Text style={styles.agent}>{agent.name}</Text>
+      <Text style={styles.agent}>{text(agent.name, agent.nameHi)}</Text>
       <Text style={styles.label}>{t('agent_bottles_daily_hint')}</Text>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: dateOpen }} disabled={save.isPending}
         style={styles.date} onPress={() => setDateOpen(!dateOpen)}>

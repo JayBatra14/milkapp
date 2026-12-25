@@ -6,14 +6,35 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useNotifications, useMarkNotifRead, useMarkAllNotifsRead } from '../../../src/hooks/useNotifications';
-import { formatDate } from '../../../src/domain/dates';
+import { toISTDateString } from '../../../src/domain/dates';
+import type { AppNotification } from '../../../src/domain/types';
 import { useTranslation } from '../../../src/i18n';
 
 export default function OwnerNotificationsScreen() {
-  const { t } = useTranslation();
+  const { t, text, language, dateLabel } = useTranslation();
   const { data: notifications = [], isLoading } = useNotifications();
   const { mutate: markRead } = useMarkNotifRead();
   const { mutate: markAllRead } = useMarkAllNotifsRead();
+
+  function notificationBody(item: AppNotification) {
+    if (language !== 'hi') return item.body;
+    const [name, detail, shift] = item.body.split(' · ');
+    if (item.type === 'delivery_not_delivered' && detail && (shift === 'morning' || shift === 'evening') &&
+      /^\d{4}-\d{2}-\d{2}$/.test(detail)) {
+      return `${text(name)} · ${dateLabel(detail)} · ${t(`shift_${shift}`)}`;
+    }
+    const dates = detail?.match(/^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/);
+    if (item.type === 'leave_request' && dates) {
+      return t('notification_leave_dates', { name: text(name), start: dateLabel(dates[1]), end: dateLabel(dates[2]) });
+    }
+    const absent = item.body.match(/^(.+) was not home on (\d{4}-\d{2}-\d{2})\.$/);
+    if (item.type === 'delivery_not_delivered' && absent) {
+      return t('notification_customer_absent', { name: text(absent[1]), date: dateLabel(absent[2]) });
+    }
+    const request = item.body.match(/^(.+) requested leave\.$/);
+    if (item.type === 'leave_request' && request) return t('notification_agent_requested', { name: text(request[1]) });
+    return item.body;
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -45,17 +66,17 @@ export default function OwnerNotificationsScreen() {
             >
               <View style={styles.cardHeader}>
                 <Text style={styles.notifTitle}>
-                  {!item.isRead ? '🔵 ' : ''}{item.title}
+                  {!item.isRead ? '🔵 ' : ''}{t(`notification_${item.type}`)}
                 </Text>
                 <Text style={styles.notifDate}>
-                  {formatDate(item.createdAt.slice(0, 10))}
+                  {dateLabel(toISTDateString(new Date(item.createdAt)))}
                 </Text>
               </View>
-              <Text style={styles.notifBody}>{item.body}</Text>
+              <Text style={styles.notifBody}>{notificationBody(item)}</Text>
             </TouchableOpacity>
           )}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No notifications.</Text>
+            <Text style={styles.emptyText}>{t('notification_empty')}</Text>
           }
         />
       )}
