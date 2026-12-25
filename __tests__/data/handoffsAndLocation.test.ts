@@ -17,19 +17,20 @@ test('agent bottle handoffs can be corrected by day and totaled over a date rang
   const repo = bottleRepo!;
   const date = today();
   const prior = addDays(date, -1);
+  const before = await repo.getAgentHandoffs();
   const entry = { agentId: 'agent-1', date, given: 12, returned: 8 };
   await repo.saveAgentHandoff(entry);
   await repo.saveAgentHandoff({ ...entry, returned: 14 });
   await repo.saveAgentHandoff({ ...entry, date: prior, given: 4, returned: 0 });
   await repo.saveAgentHandoff({ ...entry, agentId: 'agent-2' });
   const entries = await repo.getAgentHandoffs();
-  expect(entries).toHaveLength(3);
+  expect(entries).toHaveLength(before.length + 1);
   expect(summarizeAgentBottles(entries, date, date).get('agent-1')).toEqual({ given: 12, returned: 14 });
   expect(summarizeAgentBottles(entries, prior, date).get('agent-1')).toEqual({ given: 16, returned: 14 });
-  expect([...summarizeAgentBottles(entries)]).toEqual([
-    ['agent-1', { given: 16, returned: 14 }],
-    ['agent-2', { given: 12, returned: 8 }],
-  ]);
+  const historical = summarizeAgentBottles(before.filter((handoff) => handoff.date < prior)).get('agent-1')!;
+  expect(summarizeAgentBottles(entries).get('agent-1')).toEqual({
+    given: historical.given + 16, returned: historical.returned + 14,
+  });
   await expect(repo.saveAgentHandoff({ ...entry, date: addDays(date, 1) })).rejects.toThrow('valid handoff date');
   await expect(repo.saveAgentHandoff({ ...entry, given: 1.5 })).rejects.toThrow('whole bottle counts');
   await authRepo.login('user-ramesh');

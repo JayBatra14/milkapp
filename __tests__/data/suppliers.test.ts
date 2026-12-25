@@ -21,8 +21,13 @@ async function createSupplier() {
     rates: [{ productId: product.id, kind: 'fixed', unitPaise: 6000 }],
   };
   await repo.saveSupplier(details);
-  const { suppliers: [supplier] } = await repo.getAll();
+  const { suppliers } = await repo.getAll();
+  const supplier = suppliers.find(({ code }) => code === details.code)!;
   return { supplier, productId: product.id, details };
+}
+
+async function transactionsFor(supplierId: string) {
+  return (await repo.getAll()).transactions.filter((transaction) => transaction.supplierId === supplierId);
 }
 
 test('FAT and optional SNF determine the purchase unit price and total', () => {
@@ -38,28 +43,28 @@ test('monthly carryover combines purchases and payments and deletion recalculate
   const date = today();
   await repo.saveTransaction(supplier.id, { kind: 'advance', amountPaise: 10000, date: prevMonthStart(date), mode: 'cash' });
   await repo.saveTransaction(supplier.id, { kind: 'purchase', productId, quantity: 3, date });
-  const { transactions } = await repo.getAll();
+  const transactions = await transactionsFor(supplier.id);
   expect(supplierCycle(transactions, date)).toMatchObject({ openingPaise: -10000, purchasesPaise: 18000, owedPaise: 8000, creditPaise: 0 });
   await repo.saveTransaction(supplier.id, { kind: 'payment', amountPaise: 9000, date, mode: 'upi' });
-  const paid = await repo.getAll();
-  expect(supplierCycle(paid.transactions, date)).toMatchObject({ paidPaise: 9000, owedPaise: 0, creditPaise: 1000 });
-  const purchase = paid.transactions.find((entry) => entry.kind === 'purchase')!;
+  const paid = await transactionsFor(supplier.id);
+  expect(supplierCycle(paid, date)).toMatchObject({ paidPaise: 9000, owedPaise: 0, creditPaise: 1000 });
+  const purchase = paid.find((entry) => entry.kind === 'purchase')!;
   await repo.deleteTransaction(supplier.id, purchase.id);
-  expect(supplierCycle((await repo.getAll()).transactions, date)).toMatchObject({ owedPaise: 0, creditPaise: 19000 });
+  expect(supplierCycle(await transactionsFor(supplier.id), date)).toMatchObject({ owedPaise: 0, creditPaise: 19000 });
 });
 
 test('editing a supplier rate preserves previous rates, and deleting the supplier retains history', async () => {
   const { supplier, details, productId } = await createSupplier();
   const purchase = { kind: 'purchase' as const, productId, quantity: 1, date: today() };
   await repo.saveTransaction(supplier.id, purchase);
-  const { transactions: [original] } = await repo.getAll();
+  const [original] = await transactionsFor(supplier.id);
   await repo.saveSupplier({ ...details, rates: [{ productId, kind: 'fixed', unitPaise: 6800 }] }, supplier.id);
   await repo.saveTransaction(supplier.id, { ...purchase, quantity: 2 }, original.id);
   await repo.saveTransaction(supplier.id, purchase);
   await repo.archiveSupplier(supplier.id);
   const data = await repo.getAll();
-  expect(data.suppliers[0].archived).toBe(true);
-  expect(data.transactions.map(({ amountPaise }) => amountPaise)).toEqual([12000, 6800]);
+  expect(data.suppliers.find(({ id }) => id === supplier.id)?.archived).toBe(true);
+  expect(data.transactions.filter(({ supplierId }) => supplierId === supplier.id).map(({ amountPaise }) => amountPaise)).toEqual([12000, 6800]);
 });
 
 test('a delivery agent cannot read or change supplier records', async () => {
@@ -79,10 +84,10 @@ test('correcting the supplier recalculates the purchase and moves the balance in
   await repo.saveTransaction(supplier.id, { kind: 'purchase', productId, quantity: 2, date });
   const original = await repo.getAll();
   const other = original.suppliers.find((entry) => entry.code === 'S-02')!;
-  const purchase = original.transactions[0];
+  const purchase = original.transactions.find(({ supplierId }) => supplierId === supplier.id)!;
   await repo.saveTransaction(other.id, { kind: 'purchase', productId, quantity: 2, fat: 4.6, date, note: 'Morning purchase' }, purchase.id);
 
-  const { transactions } = await repo.getAll();
+  const transactions = (await repo.getAll()).transactions.filter(({ supplierId }) => supplierId === supplier.id || supplierId === other.id);
   expect(transactions).toHaveLength(1);
   expect(transactions[0]).toMatchObject({ id: purchase.id, supplierId: other.id, amountPaise: 9200, note: 'Morning purchase' });
   expect(supplierCycle(transactions.filter(({ supplierId }) => supplierId === supplier.id), date).owedPaise).toBe(0);

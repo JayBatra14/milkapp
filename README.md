@@ -25,6 +25,25 @@ Demo mode is the default. Set `EXPO_PUBLIC_DATA_BACKEND=mock` in `.env.local` to
 
 For shared hosted data and staff email/password sign-in, follow the [Supabase setup guide](supabase/README.md). Suppliers and purchases, agent payouts, bottle tracking, customer location pins, agent customer creation, route ordering and single-day skips, customer-specific rates, and monthly bulk entry currently require demo mode.
 
+### Demo test data
+
+A fresh demo or a reset starts with 10 customers, 3 agents, 4 products, and 3 suppliers. The seed uses the current and previous calendar months in India, such as November and December 2026 when started in December 2026. Existing demo installations can load the fixtures with **Settings → Demo tools → Reset Demo Data**, which replaces locally saved demo changes.
+
+| Customer | Example to test |
+| --- | --- |
+| Rajesh Sharma | Partially paid bill with morning and evening deliveries and a missed delivery |
+| Meena Gupta | Generate a fully paid bill for morning deliveries with an opening balance |
+| Sunil Verma | Generate an unpaid bill and check the customer holiday |
+| Kavita Agarwal | Issued unpaid evening-only bill |
+| Deepak Jain | Stopped customer with past deliveries and outstanding dues |
+| Priya Mishra | Fully paid prior bill, saved map pin, customer-specific price, and a completed delivery today |
+| Amit Srivastava | Advance payment in the current month and both shifts |
+| Sunita Yadav | Partially paid prior bill and a customer holiday |
+| Rakesh Pandey | Previous dues and a cash part payment on the customer ledger |
+| Anjali Tiwari | Unpaid prior deliveries and a one-day skip |
+
+Gokul Dairy and Yamuna Dairy use fixed rates. Gokul is settled and Yamuna has an outstanding balance. Braj Milk Farm uses FAT/SNF and has advance credit. Its purchases cover both entering and leaving out the SNF reading. Bottle handoff counts, customer bottle returns, agent leave, substitute routing, saved route order, payout history, and unread notifications are also seeded.
+
 ## Owner workflows
 
 - **Dashboard** shows delivery progress, scheduled product quantities by date, upcoming and current agent leave and customer holidays, and daily and monthly agent deliveries by product, count, and value. Use **Agent Deliveries** to record or correct bottles handed to an agent and bottles returned to the shop for a date. **Bottle Returns** shows all-time agent handoff totals with a per-agent breakdown, alongside customer bottles given and pending.

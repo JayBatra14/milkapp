@@ -22,19 +22,21 @@ export function buildInvoice({ bill, customer, settings, products, language, age
   const productMap = new Map(products.map((product) => [product.id, product]));
   const groups = new Map<string, Bill['items']>();
   const deliveryDays = new Set<string>();
+  const deliveryShifts = new Set<Shift>();
   for (const item of bill.items) {
     if (!item.quantity && !item.lineTotalPaise) continue;
     const group = groups.get(item.productId) ?? [];
     group.push(item);
     groups.set(item.productId, group);
     deliveryDays.add(item.date);
+    deliveryShifts.add(item.shift);
   }
+  const shifts = (['morning', 'evening'] as const).filter((shift) => deliveryShifts.has(shift));
   const unitTotals = new Map<string, number>();
   const sections = [...groups].map(([id, items]) => {
     const product = productMap.get(id);
     const name = (language === 'hi' ? product?.nameHi : product?.nameEn) ?? id;
     const unit = product ? copy[`unit_${product.unit}`] : '';
-    const shifts = (['morning', 'evening'] as const).filter((shift) => items.some((item) => item.shift === shift));
     const rowMap = new Map<string, { quantities: Record<Shift, number>; amount: number }>();
     let quantity = 0;
     let amount = 0;

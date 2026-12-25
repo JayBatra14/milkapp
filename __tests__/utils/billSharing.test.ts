@@ -88,13 +88,23 @@ test('groups bill lines by product and day, counts distinct delivery dates, and 
   expect(invoice.sections[0].rows[0].cells).toEqual(['01', '1', '1', '₹153.00']);
   expect(invoice.sections[0].rows[1].cells).toEqual(['02', '-', '-', '-']);
   expect(invoice.sections[0].rate).toContain('₹76.00–₹77.00');
-  expect(invoice.sections[1].columns).not.toContain('Evening');
+  expect(invoice.sections[1].columns).toEqual(['Date', 'Morning', 'Evening', 'Amount']);
+  expect(invoice.sections[1].rows[0].cells).toEqual(['01', '1', '-', '₹76.00']);
   expect(invoice.totals).toContainEqual(['Delivery days', '1']);
   expect(invoice.balanceLabel).toBe('Credit balance');
   expect(invoice.qrUrl).toBe('');
   const html = renderInvoiceHtml(invoice);
   expect(html.match(/<table>/g)).toHaveLength(4);
   expect(html).toContain('A &amp; B &lt;Dairy&gt;');
+});
+
+test.each(['morning', 'evening'] as const)('shows only the %s column for a single-shift bill', (shift) => {
+  const singleShift = buildInvoice({
+    customer, settings, products: seed.products, language: 'en',
+    bill: { ...bill, items: bill.items.filter((item) => item.shift === shift) },
+  });
+  expect(singleShift.sections).toHaveLength(1);
+  expect(singleShift.sections[0].columns).toEqual(['Date', singleShift.copy[`shift_${shift}`], 'Amount']);
 });
 
 test('opens a customer chat with no prefilled message and falls back to the web link', async () => {
