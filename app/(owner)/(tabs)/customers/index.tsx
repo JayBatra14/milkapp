@@ -10,6 +10,9 @@ import { BottleCounts } from '../../../../src/components/BottleCounts';
 import { EditBottleBalanceSheet } from '../../../../src/components/EditBottleBalanceSheet';
 import { IconButton } from '../../../../src/components/ActionIcon';
 import { CustomerMapButton } from '../../../../src/components/CustomerMapButton';
+import { CustomerStatusBadge } from '../../../../src/components/CustomerStatusBadge';
+import { today } from '../../../../src/domain/dates';
+import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
 import { matchesCustomerSearch } from '../../../../src/domain/deliveries';
 import { useCustomers, useCreateCustomer, useStopCustomer, useRestartCustomer, useBulkAssignAgent } from '../../../../src/hooks/useCustomers';
 import { useAgents } from '../../../../src/hooks/useAgents';
@@ -19,10 +22,12 @@ import { formatINR } from '../../../../src/domain/money';
 import { useTranslation } from '../../../../src/i18n';
 
 export default function OwnerCustomersScreen() {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const { data: customers = [], isLoading } = useCustomers();
   const { data: agents = [] } = useAgents();
   const { data: bottleBalances } = useBottleBalances();
+  const { data: holidays = [] } = useHolidaysOnDate(today());
+  const onHoliday = new Set(holidays.map(({ customerId }) => customerId));
   const [bottleCustomer, setBottleCustomer] = useState<Customer>();
   const { mutate: createCustomer, isPending: creating } = useCreateCustomer();
   const { mutate: stopCustomer } = useStopCustomer();
@@ -221,21 +226,12 @@ export default function OwnerCustomersScreen() {
                   onPress={() => router.push({ pathname: '/(owner)/customers/[customerId]', params: { customerId: item.id } })}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.customerName}>{item.name}</Text>
-                    <Text style={styles.address}>📍 {item.address} {item.landmark ? `(${item.landmark})` : ''}</Text>
-                    <Text style={styles.agentTag}>🛵 Agent: {ag?.name ?? item.agentId}</Text>
+                    <Text style={styles.customerName}>{text(item.name)}</Text>
+                    <Text style={styles.address}>📍 {text(item.address)} {item.landmark ? `(${text(item.landmark)})` : ''}</Text>
+                    <Text style={styles.agentTag}>🛵 {t('customer_agent')} · {text(ag?.name ?? item.agentId, ag?.nameHi)}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        { backgroundColor: isStopped ? '#FEE2E2' : '#D1FAE5' },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: isStopped ? '#991B1B' : '#065F46' }}>
-                        {isStopped ? 'STOPPED' : 'ACTIVE'}
-                      </Text>
-                    </View>
+                    <CustomerStatusBadge status={item.status} onHoliday={onHoliday.has(item.id)} />
                     {item.openingBalancePaise > 0 ? (
                       <Text style={styles.obBadge}>
                         Bal: {formatINR(item.openingBalancePaise)}
@@ -411,7 +407,6 @@ const styles = StyleSheet.create({
   customerName: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   address: { fontSize: 13, color: '#64748B', marginTop: 3 },
   agentTag: { fontSize: 12, color: '#2563EB', marginTop: 4, fontWeight: '600' },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
   obBadge: { fontSize: 11, fontWeight: '700', color: '#B45309', backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   cardFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

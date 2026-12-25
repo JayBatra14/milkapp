@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { useTranslation } from '../i18n';
 import { ActionIcon } from './ActionIcon';
 
 const lineHeight = 20;
@@ -8,6 +9,7 @@ export function AddressLine({ address, landmark, style }: {
   landmark?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { text } = useTranslation();
   const { fontScale } = useWindowDimensions();
 
   return (
@@ -15,7 +17,7 @@ export function AddressLine({ address, landmark, style }: {
       <View style={[styles.pin, { height: Math.ceil(lineHeight * fontScale) }]}>
         <ActionIcon name="pin" size={16} color="#64748B" />
       </View>
-      <Text style={styles.address}>{address}{landmark ? ` · ${landmark}` : ''}</Text>
+      <Text style={styles.address}>{text(address)}{landmark ? ` · ${text(landmark)}` : ''}</Text>
     </View>
   );
 }

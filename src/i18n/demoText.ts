@@ -1,0 +1,47 @@
+const hindi: ReadonlyMap<string, string> = new Map([
+  ['Shree Dairy', 'श्री डेयरी'],
+  ['Ramesh Kumar', 'रमेश कुमार'],
+  ['Suresh Singh', 'सुरेश सिंह'],
+  ['Mahesh Yadav', 'महेश यादव'],
+  ['Civil Lines, Agra', 'सिविल लाइंस, आगरा'],
+  ['Tajganj, Agra', 'ताजगंज, आगरा'],
+  ['Sikandra, Agra', 'सिकंदरा, आगरा'],
+  ['Rajesh Sharma', 'राजेश शर्मा'],
+  ['Meena Gupta', 'मीना गुप्ता'],
+  ['Sunil Verma', 'सुनील वर्मा'],
+  ['Kavita Agarwal', 'कविता अग्रवाल'],
+  ['Deepak Jain', 'दीपक जैन'],
+  ['Priya Mishra', 'प्रिया मिश्रा'],
+  ['Amit Srivastava', 'अमित श्रीवास्तव'],
+  ['Sunita Yadav', 'सुनीता यादव'],
+  ['Rakesh Pandey', 'राकेश पांडेय'],
+  ['Anjali Tiwari', 'अंजलि तिवारी'],
+  ['14, Civil Lines', '14, सिविल लाइंस'],
+  ['Near SBI Bank', 'एसबीआई बैंक के पास'],
+  ['7, Collector Ganj', '7, कलेक्टर गंज'],
+  ['Behind Post Office', 'डाकघर के पीछे'],
+  ['23, Rampur Garden', '23, रामपुर गार्डन'],
+  ['Near Water Tank', 'पानी की टंकी के पास'],
+  ['5, Connaught Place Colony', '5, कनॉट प्लेस कॉलोनी'],
+  ['Red Gate', 'लाल गेट'],
+  ['10, Civil Lines Extension', '10, सिविल लाइंस एक्सटेंशन'],
+  ['Corner House', 'कोने का मकान'],
+  ['8, Taj Nagari Phase 1', '8, ताज नगरी फेज़ 1'],
+  ['Near Taj View Hotel', 'ताज व्यू होटल के पास'],
+  ['15, Shastripuram', '15, शास्त्रीपुरम'],
+  ['Blue Building', 'नीली इमारत'],
+  ['3, Fatehabad Road', '3, फ़तेहाबाद रोड'],
+  ['Opposite Hospital', 'अस्पताल के सामने'],
+  ['21, Tajganj', '21, ताजगंज'],
+  ['Near Mosque', 'मस्जिद के पास'],
+  ['6, South Gate Colony', '6, साउथ गेट कॉलोनी'],
+  ['Green Park', 'ग्रीन पार्क'],
+  ['Family ceremony', 'पारिवारिक समारोह'],
+  ['Medical checkup', 'चिकित्सकीय जाँच'],
+]);
+
+export function localizeDemoText(language: 'en' | 'hi', value = '', hindiValue?: string): string {
+  if (language === 'en') return value;
+  const unnamed = /^New customer (\d+)$/.exec(value);
+  return hindiValue?.trim() || hindi.get(value) || (unnamed ? `नया ग्राहक ${unnamed[1]}` : value);
+}

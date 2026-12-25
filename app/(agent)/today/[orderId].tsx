@@ -13,7 +13,7 @@ import { useTranslation } from '../../../src/i18n';
 
 export default function AgentOrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const orderQuery = useOrderById(orderId ?? '');
   const order = orderQuery.data;
   const { data: customer } = useCustomer(order?.customerId ?? '');
@@ -34,7 +34,7 @@ export default function AgentOrderDetailScreen() {
       ) : order ? (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Text style={styles.title}>{customer?.name ?? t('customer_name')}</Text>
+            <Text style={styles.title}>{text(customer?.name) || t('customer_name')}</Text>
             {customer?.address ? <AddressLine address={customer.address} landmark={customer.landmark} /> : null}
             <Text style={styles.secondary}>{formatDate(order.date)} · {t(`shift_${order.shift}`)} · {t(`status_${order.status}`)}</Text>
             <DeliveryOrderForm

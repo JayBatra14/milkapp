@@ -11,7 +11,7 @@ import { DeliverySheet } from './DeliverySheets';
 const modes: PaymentMode[] = ['cash', 'upi', 'bank', 'cheque'];
 
 export function CustomerEntrySheet({ customer, kind, onClose }: { customer: Customer; kind: CustomerEntryKind; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const save = useCreatePayment();
   const saving = useRef(false);
   const [amount, setAmount] = useState('');
@@ -41,7 +41,7 @@ export function CustomerEntrySheet({ customer, kind, onClose }: { customer: Cust
 
   return (
     <DeliverySheet title={t(`add_entry_${kind}`)} onClose={() => { if (!saving.current) onClose(); }}>
-      <Text style={styles.name}>{customer.name}</Text>
+      <Text style={styles.name}>{text(customer.name)}</Text>
       {kind === 'previous_due' && <Text style={styles.hint}>{t('previous_due_hint')}</Text>}
       <Text style={styles.label}>{t('payment_amount')}</Text>
       <TextInput accessibilityLabel={t('payment_amount')} keyboardType="decimal-pad" style={styles.input}

@@ -1,21 +1,29 @@
-import { getState, setState, delay, genId } from './store';
+import { getState, setState, delay, genId, type StoreState } from './store';
 import { Agent, User } from '../../domain/types';
 import { AgentRepo } from '../repositories/index';
 import { today } from '../../domain/dates';
 import { resolveAgent } from '../../domain/orderGeneration';
+import { isDeliveryLocation } from '../../domain/customerLocation';
+
+const profileFields = new Set(['name', 'phone', 'area', 'location', 'nameHi', 'areaHi']);
+
+function visibleAgent(state: StoreState, agent: Agent) {
+  const viewer = state.users.find((user) => user.id === state.currentUserId);
+  return viewer?.role === 'owner' || viewer?.agentId === agent.id ? agent : { ...agent, location: undefined };
+}
 
 export class MockAgentRepo implements AgentRepo {
   async getAll(): Promise<Agent[]> {
     await delay();
     const s = await getState();
-    return JSON.parse(JSON.stringify(s.agents));
+    return JSON.parse(JSON.stringify(s.agents.map((agent) => visibleAgent(s, agent))));
   }
 
   async getById(id: string): Promise<Agent | null> {
     await delay();
     const s = await getState();
     const ag = s.agents.find((a) => a.id === id);
-    return JSON.parse(JSON.stringify(ag ?? null));
+    return JSON.parse(JSON.stringify(ag ? visibleAgent(s, ag) : null));
   }
 
   async create(data: Omit<Agent, 'id' | 'createdAt'>): Promise<Agent> {
@@ -30,10 +38,20 @@ export class MockAgentRepo implements AgentRepo {
     await delay();
     let updated: Agent | undefined;
     await setState((prev) => {
+      const user = prev.users.find((entry) => entry.id === prev.currentUserId);
+      if (user?.role === 'agent' && (user.agentId !== id || Object.keys(patch).some((field) => !profileFields.has(field)))) {
+        throw new Error('You can only edit your own profile details.');
+      }
+      if ('location' in patch && !isDeliveryLocation(patch.location)) throw new Error('Invalid profile location.');
       const agents = prev.agents.map((a) => {
         if (a.id !== id) return a;
         if (a.isArchived) throw new Error('This agent has been deleted.');
-        updated = { ...a, ...patch, id };
+        if (user?.role === 'agent' && !a.isActive) throw new Error('This agent is inactive.');
+        const localized = {
+          nameHi: patch.nameHi ?? (patch.name === undefined || patch.name === a.name ? a.nameHi : undefined),
+          areaHi: patch.areaHi ?? (patch.area === undefined || patch.area === a.area ? a.areaHi : undefined),
+        };
+        updated = { ...a, ...patch, ...localized, id };
         return updated;
       });
       if (!updated) throw new Error('Agent not found.');

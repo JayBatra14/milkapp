@@ -23,6 +23,7 @@ export const IS_MOCK = process.env.EXPO_PUBLIC_DATA_BACKEND !== 'supabase';
 
 export const authRepo = IS_MOCK ? mockAuthRepo : hosted.auth;
 export const agentRepo = IS_MOCK ? mockAgentRepo : hosted.agents;
+export const agentProfileEditingEnabled = IS_MOCK;
 export const agentPayoutRepo = IS_MOCK ? mockAgentPayoutRepo : null;
 export const customerRepo = IS_MOCK ? mockCustomerRepo : hosted.customers;
 export const agentCustomerRepo = IS_MOCK ? mockCustomerRepo : null;

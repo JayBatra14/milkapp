@@ -29,7 +29,7 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
   onOpenBill?: (billId: string) => void;
   callCustomer?: () => void;
 }) {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const date = today();
   const customerQuery = useCustomer(customerId);
   const todayQuery = useOrdersByDate(date);
@@ -186,10 +186,10 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
         >
           <View style={styles.card}>
             <View style={styles.row}>
-              <Text accessibilityRole="header" style={[styles.name, styles.grow]}>{customer.name}</Text>
+              <Text accessibilityRole="header" style={[styles.name, styles.grow]}>{text(customer.name)}</Text>
               <Text style={[styles.badge, customer.status === 'active' && styles.activeBadge]}>{t(`customer_${customer.status}`)}</Text>
             </View>
-            <Text style={styles.secondary}>{customer.address}{customer.landmark ? ` · ${customer.landmark}` : ''}</Text>
+            <Text style={styles.secondary}>{text(customer.address)}{customer.landmark ? ` · ${text(customer.landmark)}` : ''}</Text>
             <Text style={styles.strong}>{t('customer_phone')} · {customer.phone}</Text>
             <View style={styles.section}>
               <View style={[styles.row, styles.balance]} accessibilityLiveRegion="polite">
@@ -249,7 +249,7 @@ export function CustomerDetail({ customerId, profileDetails, children, onOpenBil
               keyExtractor={(entry) => entry.id}
               renderItem={({ item }) => renderHistoryEntry(item)}
               contentContainerStyle={styles.historyList}
-              ListHeaderComponent={<Text accessibilityRole="header" style={styles.heading}>{customer?.name}</Text>}
+              ListHeaderComponent={<Text accessibilityRole="header" style={styles.heading}>{text(customer?.name)}</Text>}
               ListEmptyComponent={<Text style={styles.secondary}>{history.empty}</Text>}
             />
           </SafeAreaView>

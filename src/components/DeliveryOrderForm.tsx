@@ -34,7 +34,8 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
   const saving = useRef(false);
   const [cancellation, setCancellation] = useState<{ reason: NotDeliveredReason; note: string }>();
   const isToday = order.date === today();
-  const canComplete = isToday && order.status !== 'delivered';
+  const canComplete = isToday && order.status === 'pending';
+  const canUndo = isToday && order.status !== 'pending';
   const canEdit = canComplete && canChangeQuantity;
   const bottles = draft?.bottles ?? (order.bottlesGiven?.toString() ?? '');
   const lines = order.items.map((item, index) => {
@@ -86,11 +87,15 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
   }
 
   function undoDelivery() {
-    Alert.alert(t('undo_delivery'), t('undo_delivery_prompt'), [
+    const cancelled = order.status === 'not_delivered';
+    Alert.alert(t(cancelled ? 'undo_cancellation' : 'undo_delivery'), t(cancelled ? 'undo_cancellation_prompt' : 'undo_delivery_prompt'), [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('confirm'), style: 'destructive',
-        onPress: () => void save({ status: 'pending', deliveredAt: undefined, cashCollectedPaise: 0 }),
+        onPress: () => void save({
+          status: 'pending', deliveredAt: undefined, cashCollectedPaise: 0,
+          notDeliveredReason: undefined, notDeliveredNote: undefined,
+        }),
       },
     ]);
   }
@@ -159,10 +164,10 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
             <TextInput accessibilityLabel={t('bottles_given')} style={[styles.input, styles.bottleInput]} placeholder="0" keyboardType="number-pad" value={bottles} editable={!update.isPending} onChangeText={(value) => onDraftChange({ ...draft, bottles: value })} />
           </View>
         )}
-        {bottleTrackingEnabled && order.status === 'delivered' && order.bottlesGiven !== undefined && (
+        {bottleTrackingEnabled && order.status !== 'pending' && (
           <View style={styles.bottleCount}>
             <Text style={styles.secondary}>{t('bottles_given')}</Text>
-            <Text style={styles.amountValue}>{order.bottlesGiven}</Text>
+            <Text style={styles.amountValue}>{order.status === 'delivered' ? order.bottlesGiven ?? 0 : 0}</Text>
           </View>
         )}
       </View>
@@ -199,9 +204,9 @@ export function DeliveryOrderForm({ order, products, canChangeQuantity, draft, o
         </>
       )}
 
-      {order.status === 'delivered' && isToday && (
+      {canUndo && (
         <Pressable accessibilityRole="button" style={[styles.button, styles.undo]} disabled={update.isPending} onPress={undoDelivery}>
-          <Text style={styles.label}>{t('undo_delivery')}</Text>
+          <Text style={styles.label}>{t(order.status === 'not_delivered' ? 'undo_cancellation' : 'undo_delivery')}</Text>
         </Pressable>
       )}
       {update.isPending && <ActivityIndicator accessibilityLabel={t('loading')} color="#2563EB" />}

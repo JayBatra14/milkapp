@@ -6,10 +6,12 @@ import type { DeliveryLocation } from '../domain/types';
 import { useTranslation } from '../i18n';
 import { ActionIcon } from './ActionIcon';
 
-export function CustomerLocationField({ value, captured, disabled, onCapture }: {
+export function CustomerLocationField({ value, captured, disabled, onCapture, profile = false }: {
   value?: DeliveryLocation; captured?: boolean; disabled?: boolean; onCapture: (value: DeliveryLocation) => void;
+  profile?: boolean;
 }) {
   const { t } = useTranslation();
+  const title = t(profile ? 'agent_profile_location' : 'customer_location');
   const mounted = useRef(false);
   const busy = useRef(false);
   const [finding, setFinding] = useState(false);
@@ -28,7 +30,7 @@ export function CustomerLocationField({ value, captured, disabled, onCapture }: 
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!mounted.current) return;
       if (!permission.granted) {
-        Alert.alert(t('customer_location'), t('customer_location_permission'));
+        Alert.alert(title, t('customer_location_permission'));
         return;
       }
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -38,7 +40,7 @@ export function CustomerLocationField({ value, captured, disabled, onCapture }: 
       setAccuracy(coords.accuracy == null ? undefined : Math.round(coords.accuracy));
       onCapture(pin);
     } catch {
-      if (mounted.current) Alert.alert(t('customer_location'), t('customer_location_unavailable'));
+      if (mounted.current) Alert.alert(title, t('customer_location_unavailable'));
     } finally {
       busy.current = false;
       if (mounted.current) setFinding(false);
@@ -48,11 +50,11 @@ export function CustomerLocationField({ value, captured, disabled, onCapture }: 
   const label = t(finding ? 'customer_location_searching' : 'customer_use_current_location');
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{t('customer_location')}</Text>
-      <Text style={styles.body}>{t('customer_location_hint')}</Text>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.body}>{t(profile ? 'agent_profile_location_hint' : 'customer_location_hint')}</Text>
       {isDeliveryLocation(value) && (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {t(captured ? 'customer_location_captured' : 'customer_location_saved')}
+          {t(captured ? 'customer_location_captured' : profile ? 'agent_profile_location_saved' : 'customer_location_saved')}
           {accuracy !== undefined && captured ? ` · ${t('customer_location_accuracy', { metres: accuracy })}` : ''}
         </Text>
       )}

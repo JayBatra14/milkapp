@@ -46,7 +46,7 @@ export function AddProductsSheet({ customer, order, products, onClose, onCreated
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
   const prices = useCurrentPrices(order.date, customer.id);
   const createOrder = useCreateOrder();
   const saving = useRef(false);
@@ -92,7 +92,7 @@ export function AddProductsSheet({ customer, order, products, onClose, onCreated
 
   return (
     <DeliverySheet title={t('add_extra_products')} onClose={() => { if (!saving.current) onClose(); }}>
-      <Text style={styles.context}>{customer.name} · {t(`shift_${order.shift}`)}</Text>
+      <Text style={styles.context}>{text(customer.name)} · {t(`shift_${order.shift}`)}</Text>
       {prices.isLoading && <ActivityIndicator color="#2563EB" />}
       {prices.isError && (
         <Text accessibilityRole="button" style={styles.link} onPress={() => void prices.refetch()}>{t('retry')}</Text>
@@ -137,7 +137,7 @@ export function AddVacationSheet({ customer, date, onClose }: {
   date: DateString;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const [startDate, setStartDate] = useState(date);
   const [endDate, setEndDate] = useState(date);
   const [note, setNote] = useState('');
@@ -168,7 +168,7 @@ export function AddVacationSheet({ customer, date, onClose }: {
   const selectedDate = picking === 'end' ? endDate : startDate;
   return (
     <DeliverySheet title={picking ? t(picking === 'start' ? 'vacation_start' : 'vacation_end') : t('add_vacation')} onClose={close}>
-      <Text style={styles.context}>{customer.name}</Text>
+      <Text style={styles.context}>{text(customer.name)}</Text>
       {picking ? (
         <Calendar
           current={selectedDate}

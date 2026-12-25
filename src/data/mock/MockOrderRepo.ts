@@ -96,6 +96,12 @@ export class MockOrderRepo implements OrderRepo {
     await setState((state) => {
       const previous = state.orders.find((order) => order.id === id);
       if (!previous) throw new Error(`Order ${id} not found`);
+      const user = state.users.find((entry) => entry.id === state.currentUserId);
+      if (user?.role === 'agent' && previous.status === 'not_delivered' &&
+        (patch.status !== 'pending' || Object.keys(patch).some((field) =>
+          !['status', 'deliveredAt', 'cashCollectedPaise', 'notDeliveredReason', 'notDeliveredNote'].includes(field)))) {
+        throw new Error('Undo the cancellation before changing this delivery.');
+      }
       if (previous.status === 'pending') requireUnskippedDate(state, previous.customerId, previous.date);
       const status = patch.status ?? previous.status;
       const date = patch.date ?? previous.date;

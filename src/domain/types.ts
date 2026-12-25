@@ -69,6 +69,9 @@ export interface Agent {
   name: string;
   phone: string;
   area: string;
+  location?: DeliveryLocation;
+  nameHi?: string;
+  areaHi?: string;
   isActive: boolean;
   isArchived?: boolean;
   createdAt: DateString;

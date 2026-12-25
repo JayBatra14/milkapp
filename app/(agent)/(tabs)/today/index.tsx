@@ -21,6 +21,7 @@ import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
 import { useOrdersByAgent } from '../../../../src/hooks/useOrders';
 import { useProducts } from '../../../../src/hooks/useProducts';
 import { useSettings } from '../../../../src/hooks/useSettings';
+import { useAgent } from '../../../../src/hooks/useAgents';
 import { useTranslation } from '../../../../src/i18n';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { openDialer } from '../../../../src/utils/whatsapp';
@@ -37,10 +38,11 @@ type OpenSheet =
   | { type: 'vacation'; customer: Customer };
 
 export default function AgentTodayScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, text, dateLabel } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const date = today();
   const agentId = user?.agentId ?? '';
+  const { data: agent } = useAgent(agentId);
   const ordersQuery = useOrdersByAgent(user?.agentId ?? 'agent-1', date);
   const customersQuery = useCustomers();
   const productsQuery = useProducts();
@@ -68,7 +70,7 @@ export default function AgentTodayScreen() {
   const { counts, quantities, deliveredTotalPaise } = summarizeDeliveries(orders);
   const matching = orders
     .filter((order) => (shift === 'all' || order.shift === shift) &&
-      matchesCustomerSearch(customerMap.get(order.customerId), search))
+      (matchesCustomerSearch(customerMap.get(order.customerId), search) || text(customerMap.get(order.customerId)?.name).includes(search.trim())))
     .sort((a, b) => (routePosition.get(a.customerId) ?? Number.MAX_SAFE_INTEGER) - (routePosition.get(b.customerId) ?? Number.MAX_SAFE_INTEGER) ||
       b.createdAt.localeCompare(a.createdAt));
   const matchingPending = matching.filter((order) => order.status === 'pending');
@@ -110,7 +112,7 @@ export default function AgentTodayScreen() {
         <View style={[styles.card, order.status === 'delivered' && styles.cardDelivered]}>
           <View style={styles.cardHeader}>
             <View style={styles.customer}>
-              <Text style={styles.customerName}>{customer?.name ?? t('customer_name')}</Text>
+              <Text style={styles.customerName}>{text(customer?.name) || t('customer_name')}</Text>
               {customer?.address ? (
                 <AddressLine address={customer.address} landmark={customer.landmark} style={styles.addressRow} />
               ) : null}
@@ -125,7 +127,7 @@ export default function AgentTodayScreen() {
                 )}
               </View>
             </View>
-            {customer && (
+            {customer && order.status !== 'not_delivered' && (
               <View style={styles.cardActions}>
                 <IconButton name="phone" label={t('call_customer')} disabled={!customer.phone} onPress={() => openDialer(customer.phone)} />
                 <CustomerMapButton customer={customer} />
@@ -152,7 +154,7 @@ export default function AgentTodayScreen() {
         <View style={styles.row}>
           <View style={styles.customer}>
             <Text accessibilityRole="header" style={styles.headerTitle}>{t('today_title')}</Text>
-            <Text style={styles.address}>{formatDate(date)} · {user?.name}</Text>
+            <Text style={styles.address}>{dateLabel(date)} · {text(agent?.name ?? user?.name, agent?.nameHi)}</Text>
           </View>
           <TouchableOpacity
             accessibilityRole="button"
@@ -292,7 +294,7 @@ export default function AgentTodayScreen() {
         <DeliverySheet title={t('skipped_today', { count: skipped.data?.length ?? 0 })} onClose={closeSheet}>
           {(skipped.data ?? []).map(({ customerId }) => (
             <View style={styles.row} key={customerId}>
-              <Text style={[styles.customerName, styles.customer]}>{customerMap.get(customerId)?.name ?? customerId}</Text>
+              <Text style={[styles.customerName, styles.customer]}>{text(customerMap.get(customerId)?.name) || customerId}</Text>
               <TouchableOpacity accessibilityRole="button" disabled={setSkipped.isPending} style={styles.planningButton}
                 onPress={() => changeSkip(customerId, false)}>
                 <Text style={styles.actionText}>{t('restore_deliveries')}</Text>

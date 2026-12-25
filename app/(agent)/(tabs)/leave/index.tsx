@@ -8,11 +8,11 @@ import { Calendar } from 'react-native-calendars';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { useLeavesByAgent, useRequestLeave } from '../../../../src/hooks/useLeaves';
 import { useAgents } from '../../../../src/hooks/useAgents';
-import { formatDate, addDays, today } from '../../../../src/domain/dates';
+import { addDays, today } from '../../../../src/domain/dates';
 import { useTranslation } from '../../../../src/i18n';
 
 export default function AgentLeaveScreen() {
-  const { t } = useTranslation();
+  const { t, text, dateLabel } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const agentId = user?.agentId ?? 'agent-1';
 
@@ -29,7 +29,7 @@ export default function AgentLeaveScreen() {
 
   function handleSubmit() {
     if (!startDate || !endDate || !reason.trim()) {
-      Alert.alert('Required', 'Please fill in from date, to date and reason.');
+      Alert.alert(t('error'), t('leave_required'));
       return;
     }
     requestLeave(
@@ -41,9 +41,9 @@ export default function AgentLeaveScreen() {
         status: 'pending',
       },
       {
-        onError: (error) => Alert.alert('Unable to submit leave', error.message),
+        onError: (error) => Alert.alert(t('leave_submission_failed'), error.message),
         onSuccess: () => {
-          Alert.alert('Submitted', 'Your leave request has been submitted for owner approval.');
+          Alert.alert(t('leave_submitted'), t('leave_waiting_approval'));
           setReason('');
         },
       },
@@ -89,7 +89,7 @@ export default function AgentLeaveScreen() {
                     📅 {startDate}
                   </Text>
                   <Text style={styles.dateSelectSub}>
-                    {formatDate(startDate)}
+                    {dateLabel(startDate)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -105,7 +105,7 @@ export default function AgentLeaveScreen() {
                     📅 {endDate}
                   </Text>
                   <Text style={styles.dateSelectSub}>
-                    {formatDate(endDate)}
+                    {dateLabel(endDate)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -116,7 +116,7 @@ export default function AgentLeaveScreen() {
               style={[styles.input, { height: 70 }]}
               value={reason}
               onChangeText={setReason}
-              placeholder="e.g. Out of town for personal work"
+              placeholder={t('leave_reason_placeholder')}
               multiline
             />
 
@@ -132,7 +132,7 @@ export default function AgentLeaveScreen() {
               )}
             </TouchableOpacity>
 
-            <Text style={styles.historyTitle}>📋 My Leave History</Text>
+            <Text style={styles.historyTitle}>{t('leave_history')}</Text>
           </View>
         }
         renderItem={({ item }) => {
@@ -143,7 +143,7 @@ export default function AgentLeaveScreen() {
             <View style={styles.leaveCard}>
               <View style={styles.leaveHeader}>
                 <Text style={styles.leaveDates}>
-                  📅 {formatDate(item.startDate)} - {formatDate(item.endDate)}
+                  📅 {dateLabel(item.startDate)} - {dateLabel(item.endDate)}
                 </Text>
                 <View style={[styles.badge, { backgroundColor: badge.bg }]}>
                   <Text style={[styles.badgeText, { color: badge.color }]}>
@@ -152,11 +152,11 @@ export default function AgentLeaveScreen() {
                 </View>
               </View>
 
-              <Text style={styles.leaveReason}>{item.reason}</Text>
+              <Text style={styles.leaveReason}>{text(item.reason)}</Text>
 
               {substitute ? (
                 <Text style={styles.substituteText}>
-                  Substitute: <Text style={{ fontWeight: '700' }}>{substitute.name}</Text>
+                  {t('substitute_agent')} · <Text style={{ fontWeight: '700' }}>{text(substitute.name, substitute.nameHi)}</Text>
                 </Text>
               ) : null}
             </View>
@@ -164,7 +164,7 @@ export default function AgentLeaveScreen() {
         }}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No leave requests recorded.</Text>
+          <Text style={styles.emptyText}>{t('no_agent_leaves')}</Text>
         }
       />
 
@@ -179,7 +179,7 @@ export default function AgentLeaveScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {calendarTarget === 'start' ? `Select ${t('from_date')}` : `Select ${t('to_date')}`}
+                {t('leave_pick_date', { label: t(calendarTarget === 'start' ? 'from_date' : 'to_date') })}
               </Text>
               <TouchableOpacity onPress={() => setCalendarTarget(null)}>
                 <Text style={styles.modalCloseText}>✕</Text>

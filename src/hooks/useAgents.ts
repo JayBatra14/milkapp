@@ -2,6 +2,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { agentRepo, subscribeToChanges } from '../data/index';
 import { Agent } from '../domain/types';
 import { useEffect } from 'react';
+import { useAuthStore } from '../store/authStore';
+
+export { agentProfileEditingEnabled } from '../data/index';
 
 export function useAgents() {
   const qc = useQueryClient();
@@ -36,7 +39,12 @@ export function useUpdateAgent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<Agent> }) => agentRepo.update(id, patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['agents'] }),
+    onSuccess: (agent) => {
+      const { user, setUser } = useAuthStore.getState();
+      if (user?.role === 'agent' && user.agentId === agent.id) setUser({ ...user, name: agent.name, phone: agent.phone });
+      qc.setQueryData(['agents', agent.id], agent);
+      return qc.invalidateQueries({ queryKey: ['agents'] });
+    },
   });
 }
 

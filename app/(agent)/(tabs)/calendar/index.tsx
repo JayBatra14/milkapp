@@ -5,12 +5,12 @@ import { Calendar } from 'react-native-calendars';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { useOrdersByAgentInRange } from '../../../../src/hooks/useOrders';
 import { useCustomers } from '../../../../src/hooks/useCustomers';
-import { today, formatDate, startOfMonth, endOfMonth } from '../../../../src/domain/dates';
+import { today, startOfMonth, endOfMonth } from '../../../../src/domain/dates';
 import { useTranslation } from '../../../../src/i18n';
 import { Order } from '../../../../src/domain/types';
 
 export default function AgentCalendarScreen() {
-  const { t } = useTranslation();
+  const { t, text, dateLabel } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const agentId = user?.agentId ?? 'agent-1';
 
@@ -103,8 +103,8 @@ export default function AgentCalendarScreen() {
       </View>
 
       <View style={styles.dayHeader}>
-        <Text style={styles.dayTitle}>Orders on {formatDate(selectedDate)}</Text>
-        <Text style={styles.dayCount}>{selectedDateOrders.length} orders</Text>
+        <Text style={styles.dayTitle}>{t('calendar_orders_on', { date: dateLabel(selectedDate) })}</Text>
+        <Text style={styles.dayCount}>{t('calendar_order_count', { count: selectedDateOrders.length })}</Text>
       </View>
 
       <FlatList
@@ -115,9 +115,9 @@ export default function AgentCalendarScreen() {
           return (
             <View style={styles.orderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.custName}>{cust?.name ?? 'Customer'}</Text>
+                <Text style={styles.custName}>{text(cust?.name) || t('customer_name')}</Text>
                 <Text style={styles.custAddress}>
-                  {cust?.address} • <Text style={{ textTransform: 'capitalize' }}>{item.shift}</Text>
+                  {text(cust?.address)} · {t(`shift_${item.shift}`)}
                 </Text>
               </View>
               <Text
@@ -135,7 +135,7 @@ export default function AgentCalendarScreen() {
         }}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No deliveries found on this date.</Text>
+          <Text style={styles.emptyText}>{t('calendar_no_deliveries')}</Text>
         }
       />
     </SafeAreaView>

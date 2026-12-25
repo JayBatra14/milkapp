@@ -7,7 +7,7 @@ import { AddressLine } from './AddressLine';
 import { DeliverySheet } from './DeliverySheets';
 
 export function DeliveryRouteSheet({ agentId, onClose }: { agentId: string; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const route = useDeliveryRoute(agentId);
   const saveRoute = useSaveDeliveryRoute(agentId);
   const [draft, setDraft] = useState<Customer[]>();
@@ -43,7 +43,7 @@ export function DeliveryRouteSheet({ agentId, onClose }: { agentId: string; onCl
         <View key={customer.id} style={styles.row}>
           <Text style={styles.position}>{index + 1}</Text>
           <View style={styles.details}>
-            <Text style={styles.name}>{customer.name}</Text>
+            <Text style={styles.name}>{text(customer.name)}</Text>
             <AddressLine address={customer.address} landmark={customer.landmark} />
           </View>
           {([-1, 1] as const).map((step) => {
@@ -51,7 +51,7 @@ export function DeliveryRouteSheet({ agentId, onClose }: { agentId: string; onCl
             const disabled = saveRoute.isPending || next < 0 || next >= customers.length;
             return (
               <Pressable accessibilityRole="button" key={step}
-                accessibilityLabel={`${t(step < 0 ? 'route_move_up' : 'route_move_down')} · ${customer.name}`}
+                accessibilityLabel={`${t(step < 0 ? 'route_move_up' : 'route_move_down')} · ${text(customer.name)}`}
                 disabled={disabled} style={[styles.step, disabled && styles.disabled]} onPress={() => move(index, next)}>
                 <Text style={styles.link}>{step < 0 ? '↑' : '↓'}</Text>
               </Pressable>

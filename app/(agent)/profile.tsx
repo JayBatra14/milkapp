@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionIcon, IconButton } from '../../src/components/ActionIcon';
-import { useAgent } from '../../src/hooks/useAgents';
+import { agentProfileEditingEnabled, useAgent } from '../../src/hooks/useAgents';
+import { AgentProfileEditSheet } from '../../src/components/AgentProfileEditSheet';
+import { isDeliveryLocation } from '../../src/domain/customerLocation';
 import { useLogout, useUsers } from '../../src/hooks/useAuth';
 import { useSettings } from '../../src/hooks/useSettings';
 import { useTranslation } from '../../src/i18n';
 import { useAuthStore } from '../../src/store/authStore';
 import { useAgentLanguageStore } from '../../src/store/uiStore';
-import { openDialer } from '../../src/utils/whatsapp';
+import { openDialer, openMapSearch } from '../../src/utils/whatsapp';
 
 const languages = [
   { value: 'en', label: 'English' },
@@ -16,7 +19,8 @@ const languages = [
 ] as const;
 
 export default function AgentProfileScreen() {
-  const { t, language } = useTranslation();
+  const { t, language, text } = useTranslation();
+  const [editing, setEditing] = useState(false);
   const user = useAuthStore((state) => state.user);
   const setAgentLanguage = useAgentLanguageStore((state) => state.setPreference);
   const { data: agent } = useAgent(user?.agentId ?? '');
@@ -28,6 +32,7 @@ export default function AgentProfileScreen() {
 
   const ownerPhone = users.data?.find((account) => account.role === 'owner')?.phone || settings.data?.phone;
   const agentPhone = agent?.phone || user.phone;
+  const location = agent?.location;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -41,14 +46,21 @@ export default function AgentProfileScreen() {
         <View style={[styles.card, styles.identity]}>
           <View style={styles.avatar}><ActionIcon name="profile" size={28} /></View>
           <View style={styles.grow}>
-            <Text style={styles.name}>{agent?.name ?? user.name}</Text>
+            <Text style={styles.name}>{text(agent?.name ?? user.name, agent?.nameHi)}</Text>
             <Text selectable={!!agentPhone} style={styles.secondary}>{agentPhone || t('phone_unavailable')}</Text>
+            {!!agent?.area && <Text style={styles.secondary}>{text(agent.area, agent.areaHi)}</Text>}
           </View>
+          {agentProfileEditingEnabled && agent?.isActive && !agent.isArchived &&
+            <IconButton name="edit" label={t('edit_agent')} onPress={() => setEditing(true)} />}
+          {isDeliveryLocation(location) && <IconButton name="pin" label={t('open_maps')} onPress={() => {
+            const { latitude, longitude } = location;
+            void openMapSearch(`${latitude},${longitude}`).catch(() => Alert.alert(t('error'), t('customer_map_failed')));
+          }} />}
         </View>
 
         <View style={[styles.card, styles.shop]}>
           <View style={styles.grow}>
-            <Text accessibilityRole="header" style={styles.heading}>{settings.data?.shopName || t('shop_settings')}</Text>
+            <Text accessibilityRole="header" style={styles.heading}>{text(settings.data?.shopName) || t('shop_settings')}</Text>
             <Text style={styles.secondary}>{t('owner_phone')}</Text>
             <Text selectable={!!ownerPhone} style={styles.contact}>{ownerPhone || (users.isLoading || settings.isLoading ? t('loading') : t('phone_unavailable'))}</Text>
             {settings.isError && !settings.data && (
@@ -90,6 +102,7 @@ export default function AgentProfileScreen() {
           {logout.isPending ? <ActivityIndicator color="#B91C1C" /> : <Text style={styles.logoutText}>{t('logout')}</Text>}
         </Pressable>
       </ScrollView>
+      {editing && agent && <AgentProfileEditSheet agent={agent} onClose={() => setEditing(false)} />}
     </SafeAreaView>
   );
 }

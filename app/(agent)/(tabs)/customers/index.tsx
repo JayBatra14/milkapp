@@ -4,6 +4,9 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleShe
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconButton } from '../../../../src/components/ActionIcon';
 import { CustomerMapButton } from '../../../../src/components/CustomerMapButton';
+import { CustomerStatusBadge } from '../../../../src/components/CustomerStatusBadge';
+import { today } from '../../../../src/domain/dates';
+import { useHolidaysOnDate } from '../../../../src/hooks/useHolidays';
 import { AgentCustomerSheet } from '../../../../src/components/AgentCustomerSheet';
 import { AddressLine } from '../../../../src/components/AddressLine';
 import { BottleCounts } from '../../../../src/components/BottleCounts';
@@ -16,15 +19,17 @@ import { useTranslation } from '../../../../src/i18n';
 import { getWhatsAppNumber, openDialer, openWhatsAppChat } from '../../../../src/utils/whatsapp';
 
 export default function AgentCustomersScreen() {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const customers = useCustomers();
   const agents = useAgents();
   const bottles = useBottleBalances();
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
-  const agentNames = new Map(agents.data?.map((agent) => [agent.id, agent.name]));
+  const holidays = useHolidaysOnDate(today());
+  const onHoliday = new Set(holidays.data?.map(({ customerId }) => customerId));
+  const agentNames = new Map(agents.data?.map((agent) => [agent.id, text(agent.name, agent.nameHi)]));
   const visibleCustomers = (customers.data ?? [])
-    .filter((customer) => matchesCustomerSearch(customer, search))
+    .filter((customer) => matchesCustomerSearch(customer, search) || text(customer.name).includes(search.trim()))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   function assignedAgentName(agentId: string) {
@@ -33,7 +38,7 @@ export default function AgentCustomersScreen() {
   }
 
   function refresh() {
-    void Promise.all([customers.refetch(), agents.refetch(), ...(bottleTrackingEnabled ? [bottles.refetch()] : [])]);
+    void Promise.all([customers.refetch(), agents.refetch(), holidays.refetch(), ...(bottleTrackingEnabled ? [bottles.refetch()] : [])]);
   }
 
   return (
@@ -57,7 +62,7 @@ export default function AgentCustomersScreen() {
           keyExtractor={(customer) => customer.id}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={customers.isRefetching || agents.isRefetching || bottles.isRefetching} onRefresh={refresh} />}
+          refreshControl={<RefreshControl refreshing={customers.isRefetching || agents.isRefetching || bottles.isRefetching || holidays.isRefetching} onRefresh={refresh} />}
           ListEmptyComponent={<Text style={[styles.message, styles.secondary]}>{t(search.trim() ? 'no_matching_customers' : 'empty_state')}</Text>}
           renderItem={({ item: customer }) => (
             <View style={styles.card}>
@@ -67,9 +72,10 @@ export default function AgentCustomersScreen() {
                   style={styles.customer}
                   onPress={() => router.push({ pathname: '/(agent)/customers/[customerId]', params: { customerId: customer.id } })}
                 >
-                  <Text style={styles.name}>{customer.name}</Text>
+                  <Text style={styles.name}>{text(customer.name)}</Text>
                   <AddressLine address={customer.address} landmark={customer.landmark} />
                   <Text style={styles.assignment}>{t('customer_agent')} · {assignedAgentName(customer.agentId)}</Text>
+                  <CustomerStatusBadge status={customer.status} onHoliday={onHoliday.has(customer.id)} />
                 </Pressable>
                 <View style={styles.actions}>
                   <IconButton

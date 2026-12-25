@@ -8,7 +8,7 @@ import { useTranslation } from '../i18n';
 import { DeliverySheet } from './DeliverySheets';
 
 export function DeliveryDaySkipSheet({ customer, onClose }: { customer: Customer; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
   const [date, setDate] = useState(today);
   const skips = useDeliverySkips(date);
   const save = useSetDeliverySkip();
@@ -29,7 +29,7 @@ export function DeliveryDaySkipSheet({ customer, onClose }: { customer: Customer
 
   return (
     <DeliverySheet title={t('delivery_day')} onClose={() => { if (!save.isPending) onClose(); }}>
-      <Text style={styles.name}>{customer.name}</Text>
+      <Text style={styles.name}>{text(customer.name)}</Text>
       <Calendar current={date} minDate={today()} markedDates={{ [date]: { selected: true, selectedColor: '#2563EB' } }}
         onDayPress={({ dateString }) => { if (!save.isPending) setDate(dateString); }} />
       {skips.isError ? (
